@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'screens/user/home_screen.dart';
-import 'screens/admin/admin_home_screen.dart';
+import 'user/home_screen.dart';
+import 'admin/admin_home_screen.dart';
 
 /// First screen — choose User Mode or Admin Mode
 class ModeSelectionScreen extends StatelessWidget {

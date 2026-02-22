@@ -1,7 +1,7 @@
 // Constants used across the app
 // API
 const String API_BASE_URL =
-    'http://192.168.1.100:8000/api'; // Change to your server IP
+    'http://192.168.58.57:8000/api'; // LAN IP for phone access
 
 // Magnetic matching thresholds
 const double THRESHOLD_CONFIDENT = 1.5;

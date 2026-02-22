@@ -1,3 +1,6 @@
+import 'node.dart';
+import 'edge.dart';
+
 /// Represents a building that has been mapped
 class Building {
   final int id;
