@@ -49,9 +49,17 @@ class Node(models.Model):
     node_type = models.CharField(max_length=20, choices=NODE_TYPES)
     x_position = models.FloatField()
     y_position = models.FloatField()
-    mag_x = models.FloatField(null=True, blank=True)  # Magnetic fingerprint X (μT)
-    mag_y = models.FloatField(null=True, blank=True)  # Magnetic fingerprint Y (μT)
-    mag_z = models.FloatField(null=True, blank=True)  # Magnetic fingerprint Z (μT)
+
+    # Raw magnetic fingerprint (orientation-dependent, kept for reference)
+    mag_x = models.FloatField(null=True, blank=True)
+    mag_y = models.FloatField(null=True, blank=True)
+    mag_z = models.FloatField(null=True, blank=True)
+
+    # Smart magnetic fingerprint (rotation-invariant)
+    mag_magnitude = models.FloatField(null=True, blank=True)   # √(x²+y²+z²) — rotation invariant
+    mag_variance = models.FloatField(null=True, blank=True)    # How stable the reading is
+    mag_std_dev = models.FloatField(null=True, blank=True)     # Standard deviation of magnitude samples
+
     signboard_text = models.CharField(max_length=200, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 

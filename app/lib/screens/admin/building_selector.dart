@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/building.dart';
 import '../../services/api_service.dart';
-import 'magnetic_recorder.dart';
 
 class BuildingSelectorScreen extends StatelessWidget {
   final String title;
@@ -20,14 +19,17 @@ class BuildingSelectorScreen extends StatelessWidget {
       body: FutureBuilder<List<Building>>(
         future: ApiService().getBuildings(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError)
+          }
+          if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
+          }
 
           final buildings = snapshot.data ?? [];
-          if (buildings.isEmpty)
+          if (buildings.isEmpty) {
             return const Center(child: Text('No buildings available.'));
+          }
 
           return ListView.builder(
             itemCount: buildings.length,

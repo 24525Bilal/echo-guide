@@ -1,0 +1,20 @@
+﻿Analyzing app...                                                
+
+   info - Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check - lib\screens\admin\magnetic_recorder.dart:256:23 - use_build_context_synchronously
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\screens\admin\magnetic_recorder.dart:325:15 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\screens\admin\magnetic_recorder.dart:347:15 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\screens\admin\map_editor.dart:155:17 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\screens\admin\map_editor.dart:297:19 - deprecated_member_use
+   info - Don't use 'BuildContext's across async gaps - lib\screens\user\home_screen.dart:37:21 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\screens\user\home_screen.dart:165:21 - use_build_context_synchronously
+
+flutter : 7 issues found. (ran in 2.8s)
+At line:1 char:1
++ flutter analyze --no-pub 2>&1 | Out-File -FilePath 
+analysis_output.tx ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (7 issue 
+   s found. (ran in 2.8s):String) [], RemoteExcepti  
+  on
+    + FullyQualifiedErrorId : NativeCommandError
+ 

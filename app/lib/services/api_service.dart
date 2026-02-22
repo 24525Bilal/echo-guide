@@ -66,8 +66,9 @@ class ApiService {
   }
 
   /// Upload floor plan image (admin)
-  Future<void> uploadFloorPlan(int buildingId, int floorNumber,
-      String floorName, String imagePath) async {
+  /// Returns the created floor ID
+  Future<int> uploadFloorPlan(int buildingId, int floorNumber, String floorName,
+      String imagePath) async {
     var request = http.MultipartRequest(
       'POST',
       Uri.parse('$apiBaseUrl/buildings/$buildingId/floors/'),
@@ -78,8 +79,51 @@ class ApiService {
         .add(await http.MultipartFile.fromPath('floor_plan_image', imagePath));
 
     var response = await request.send();
+    if (response.statusCode == 201) {
+      final respStr = await response.stream.bytesToString();
+      return json.decode(respStr)['id'];
+    }
+    throw Exception('Failed to upload floor plan');
+  }
+
+  /// Batch create nodes for a floor
+  Future<List<Map<String, dynamic>>> uploadNodes(
+      int floorId, List<Map<String, dynamic>> nodes) async {
+    final response = await http.post(
+      Uri.parse('$apiBaseUrl/floors/$floorId/nodes/'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(nodes),
+    );
+    if (response.statusCode == 201) {
+      return List<Map<String, dynamic>>.from(json.decode(response.body));
+    }
+    // Handle single object creation if DRF doesn't handle list automaticaly without many=True
+    // But usually we can iterate or the backend handles it.
+    throw Exception('Failed to upload nodes');
+  }
+
+  /// Batch update existing nodes (e.g. magnetic data)
+  Future<void> updateNodes(
+      int floorId, List<Map<String, dynamic>> nodes) async {
+    final response = await http.post(
+      Uri.parse('$apiBaseUrl/floors/$floorId/nodes/batch-update/'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(nodes),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update nodes');
+    }
+  }
+
+  /// Create edges
+  Future<void> uploadEdges(List<Map<String, dynamic>> edges) async {
+    final response = await http.post(
+      Uri.parse('$apiBaseUrl/edges/'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(edges),
+    );
     if (response.statusCode != 201) {
-      throw Exception('Failed to upload floor plan');
+      throw Exception('Failed to upload edges');
     }
   }
 }

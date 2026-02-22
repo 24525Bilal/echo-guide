@@ -4,12 +4,19 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'dart:math';
 
-/// Handles all phone sensors — magnetometer, accelerometer, compass, barometer
-/// Person A owns this file
+/// Handles all phone sensors — magnetometer, accelerometer, compass
+/// Computes rotation-invariant magnetic magnitude for fingerprint matching
 class SensorService extends ChangeNotifier {
-  // Current sensor values
-  double magX = 0, magY = 0, magZ = 0; // Magnetometer (μT)
-  double accelX = 0, accelY = 0, accelZ = 0; // Accelerometer
+  // Raw magnetometer values
+  double magX = 0, magY = 0, magZ = 0;
+
+  // Smart magnetic value (rotation-invariant)
+  double magMagnitude = 0; // √(x²+y²+z²)
+
+  // Accelerometer
+  double accelX = 0, accelY = 0, accelZ = 0;
+
+  // Compass
   double compassHeading = 0; // Degrees (0 = North)
 
   // Step counter
@@ -24,15 +31,28 @@ class SensorService extends ChangeNotifier {
   StreamSubscription? _accelerometerSub;
   StreamSubscription? _compassSub;
 
-  // Magnetic smoothing buffer
-  final List<List<double>> _magBuffer = [];
-  static const int _magBufferSize = 10;
+  // Magnetic smoothing buffer (moving average for stability)
+  final List<double> _magMagnitudeBuffer = [];
+  static const int _magBufferSize = 15;
 
   /// Start reading all sensors
   void startSensors() {
-    // Magnetometer
+    // Magnetometer → compute smoothed magnitude
     _magnetometerSub = magnetometerEventStream().listen((event) {
-      _addMagReading(event.x, event.y, event.z);
+      magX = event.x;
+      magY = event.y;
+      magZ = event.z;
+
+      // Compute rotation-invariant magnitude
+      double rawMag =
+          sqrt(event.x * event.x + event.y * event.y + event.z * event.z);
+      _magMagnitudeBuffer.add(rawMag);
+      if (_magMagnitudeBuffer.length > _magBufferSize) {
+        _magMagnitudeBuffer.removeAt(0);
+      }
+      magMagnitude = _magMagnitudeBuffer.reduce((a, b) => a + b) /
+          _magMagnitudeBuffer.length;
+
       notifyListeners();
     });
 
@@ -57,22 +77,6 @@ class SensorService extends ChangeNotifier {
     _magnetometerSub?.cancel();
     _accelerometerSub?.cancel();
     _compassSub?.cancel();
-  }
-
-  /// Add magnetic reading with smoothing (moving average)
-  void _addMagReading(double x, double y, double z) {
-    _magBuffer.add([x, y, z]);
-    if (_magBuffer.length > _magBufferSize) {
-      _magBuffer.removeAt(0);
-    }
-
-    // Calculate smoothed values
-    magX =
-        _magBuffer.map((r) => r[0]).reduce((a, b) => a + b) / _magBuffer.length;
-    magY =
-        _magBuffer.map((r) => r[1]).reduce((a, b) => a + b) / _magBuffer.length;
-    magZ =
-        _magBuffer.map((r) => r[2]).reduce((a, b) => a + b) / _magBuffer.length;
   }
 
   /// Detect a step from accelerometer data
@@ -101,6 +105,9 @@ class SensorService extends ChangeNotifier {
 
   /// Get raw magnetic readings (for admin recording)
   List<double> getRawMagnetic() => [magX, magY, magZ];
+
+  /// Get the current smoothed magnitude (for fingerprint matching)
+  double getSmoothedMagnitude() => magMagnitude;
 
   @override
   void dispose() {

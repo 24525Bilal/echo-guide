@@ -1,5 +1,6 @@
 import 'node.dart';
 import 'edge.dart';
+import '../config/constants.dart';
 
 /// Represents a building that has been mapped
 class Building {
@@ -63,11 +64,21 @@ class Floor {
   });
 
   factory Floor.fromJson(Map<String, dynamic> json) {
+    // Build full URL for floor plan image
+    String? imageUrl = json['floor_plan_image'] ?? json['floor_plan_url'];
+    if (imageUrl != null && imageUrl.startsWith('/')) {
+      // It's a relative URL from Django, prepend server base
+      // apiBaseUrl is like http://192.168.x.x:8000/api
+      // We need http://192.168.x.x:8000
+      final serverBase = apiBaseUrl.replaceAll('/api', '');
+      imageUrl = '$serverBase$imageUrl';
+    }
+
     return Floor(
       id: json['id'],
       floorNumber: json['floor_number'],
-      floorName: json['floor_name'],
-      floorPlanUrl: json['floor_plan_url'],
+      floorName: json['floor_name'] ?? 'Floor ${json['floor_number']}',
+      floorPlanUrl: imageUrl,
       nodes:
           (json['nodes'] as List?)?.map((n) => Node.fromJson(n)).toList() ?? [],
       edges:

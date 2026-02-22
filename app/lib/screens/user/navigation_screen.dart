@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:vibration/vibration.dart';
+import '../../services/voice_service.dart';
+import '../../services/navigation_service.dart';
+import '../../services/sensor_service.dart';
 
-/// Navigation active screen — shows current instruction and progress
-/// Person A owns this file
+/// Navigation active screen — shows current instruction, live step tracking, and progress
 class NavigationScreen extends StatefulWidget {
   final String destination;
 
@@ -12,102 +16,362 @@ class NavigationScreen extends StatefulWidget {
 }
 
 class _NavigationScreenState extends State<NavigationScreen> {
-  // TODO: Person A — connect to NavigationService and PositionService
-  // Show current instruction, progress bar, next instruction
-  // Auto-speak instructions via VoiceService
-  // Vibrate on turns
+  int _lastStepCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Start listening to step changes
+    final sensors = context.read<SensorService>();
+    _lastStepCount = sensors.stepCount;
+    sensors.addListener(_onSensorUpdate);
+
+    // Speak the first instruction after a short delay
+    Future.delayed(const Duration(milliseconds: 500), () {
+      _speakCurrentInstruction();
+    });
+  }
+
+  @override
+  void dispose() {
+    try {
+      final sensors = context.read<SensorService>();
+      sensors.removeListener(_onSensorUpdate);
+    } catch (_) {}
+    super.dispose();
+  }
+
+  void _onSensorUpdate() {
+    final sensors = context.read<SensorService>();
+    final nav = context.read<NavigationService>();
+
+    // Detect new steps
+    if (sensors.stepCount > _lastStepCount) {
+      int newSteps = sensors.stepCount - _lastStepCount;
+      _lastStepCount = sensors.stepCount;
+
+      for (int i = 0; i < newSteps; i++) {
+        bool advanced = nav.onStepDetected();
+        if (advanced) {
+          // We've reached the next node
+          _onReachedNextNode();
+        }
+      }
+      setState(() {}); // Refresh UI
+    }
+  }
+
+  void _onReachedNextNode() async {
+    final nav = context.read<NavigationService>();
+    final voice = context.read<VoiceService>();
+
+    // Vibrate to signal a turn
+    try {
+      bool? hasVibrator = await Vibration.hasVibrator();
+      if (hasVibrator == true) {
+        Vibration.vibrate(duration: 200);
+      }
+    } catch (_) {}
+
+    if (nav.hasArrived) {
+      // Destination reached!
+      await voice
+          .speak('You have arrived at ${widget.destination}. Congratulations!');
+      try {
+        bool? hasVibrator = await Vibration.hasVibrator();
+        if (hasVibrator == true) {
+          Vibration.vibrate(pattern: [0, 200, 100, 200, 100, 200]);
+        }
+      } catch (_) {}
+
+      if (mounted) {
+        setState(() {});
+      }
+    } else {
+      // Speak next instruction
+      await _speakCurrentInstruction();
+    }
+  }
+
+  Future<void> _speakCurrentInstruction() async {
+    final nav = context.read<NavigationService>();
+    final voice = context.read<VoiceService>();
+
+    String? instruction = nav.getCurrentInstruction();
+    if (instruction != null) {
+      await voice.speak(instruction);
+    }
+  }
+
+  void _speakWhereAmI() async {
+    final nav = context.read<NavigationService>();
+    final voice = context.read<VoiceService>();
+
+    int remaining = nav.getRemainingSteps();
+    String nodeInfo = nav.currentNode?.name ?? 'unknown location';
+
+    await voice.speak(
+        'You are near $nodeInfo. $remaining steps remaining to ${widget.destination}.');
+  }
+
+  void _cancelNavigation() {
+    final nav = context.read<NavigationService>();
+    final voice = context.read<VoiceService>();
+
+    nav.stopNavigation();
+    voice.speak('Navigation cancelled.');
+    Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Navigating to: ${widget.destination}'),
-        backgroundColor: const Color(0xFF1E1E2E),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.close, size: 30),
-            onPressed: () => Navigator.pop(context),
+    return Consumer2<NavigationService, SensorService>(
+      builder: (context, nav, sensors, _) {
+        final instruction = nav.getCurrentInstruction() ?? 'Follow the path';
+        final nextInstruction = nav.getNextInstruction();
+        final progress = nav.getCurrentEdgeProgress();
+        final stepsOnEdge = nav.stepsWalkedOnCurrentEdge;
+        final totalEdgeSteps = nav.getCurrentEdgeSteps();
+        final remainingTotal = nav.getRemainingSteps();
+        final arrived = nav.hasArrived;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text('To: ${widget.destination}'),
+            backgroundColor: const Color(0xFF1E1E2E),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.close, size: 30),
+                onPressed: _cancelNavigation,
+              ),
+            ],
           ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
+          body: arrived
+              ? _buildArrivedView()
+              : _buildNavigationView(
+                  instruction,
+                  nextInstruction,
+                  progress,
+                  stepsOnEdge,
+                  totalEdgeSteps,
+                  remainingTotal,
+                  sensors,
+                  nav,
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildArrivedView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Current instruction
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E1E2E),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Text(
-                'Walk straight\nfor 15 steps',
-                style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
+            const Icon(Icons.check_circle, color: Colors.green, size: 120),
+            const SizedBox(height: 24),
+            Text(
+              'You have arrived at\n${widget.destination}!',
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
-
-            // Progress bar
-            // TODO: Connect to real step count
-            const LinearProgressIndicator(
-              value: 0.6,
-              minHeight: 8,
-              backgroundColor: Color(0xFF2A2A3E),
-              valueColor: AlwaysStoppedAnimation(Color(0xFF4FC3F7)),
+            const SizedBox(height: 48),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              style: ElevatedButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 20, horizontal: 40),
+                backgroundColor: const Color(0xFF4FC3F7),
+                foregroundColor: Colors.black,
+              ),
+              child: const Text('Done', style: TextStyle(fontSize: 22)),
             ),
-            const SizedBox(height: 8),
-            const Text('12 / 20 steps',
-                style: TextStyle(fontSize: 18, color: Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(height: 32),
+  Widget _buildNavigationView(
+    String instruction,
+    String? nextInstruction,
+    double progress,
+    int stepsOnEdge,
+    int totalEdgeSteps,
+    int remainingTotal,
+    SensorService sensors,
+    NavigationService nav,
+  ) {
+    // Choose icon based on direction
+    IconData dirIcon = Icons.arrow_upward;
+    if (nav.currentStepIndex < nav.currentRoute.length) {
+      String dir = nav.currentRoute[nav.currentStepIndex].direction;
+      switch (dir) {
+        case 'left':
+          dirIcon = Icons.turn_left;
+          break;
+        case 'right':
+          dirIcon = Icons.turn_right;
+          break;
+        case 'slight_left':
+          dirIcon = Icons.turn_slight_left;
+          break;
+        case 'slight_right':
+          dirIcon = Icons.turn_slight_right;
+          break;
+        case 'up_stairs':
+          dirIcon = Icons.stairs;
+          break;
+        case 'down_stairs':
+          dirIcon = Icons.stairs;
+          break;
+        case 'up_elevator':
+          dirIcon = Icons.elevator;
+          break;
+        case 'down_elevator':
+          dirIcon = Icons.elevator;
+          break;
+        default:
+          dirIcon = Icons.arrow_upward;
+          break;
+      }
+    }
 
-            // Next instruction preview
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          // Step counter & compass
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Steps: ${sensors.stepCount}',
+                  style: const TextStyle(color: Colors.grey, fontSize: 16)),
+              Text('Heading: ${sensors.compassHeading.toStringAsFixed(0)}°',
+                  style: const TextStyle(color: Colors.grey, fontSize: 16)),
+              Text('Left: $remainingTotal',
+                  style: const TextStyle(
+                      color: Color(0xFF4FC3F7),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold)),
+            ],
+          ),
+          const SizedBox(height: 24),
+
+          // Direction icon
+          Icon(dirIcon, size: 80, color: const Color(0xFF4FC3F7)),
+          const SizedBox(height: 16),
+
+          // Current instruction
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E1E2E),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              instruction,
+              style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Progress bar for current edge
+          Column(
+            children: [
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 10,
+                backgroundColor: const Color(0xFF2A2A3E),
+                valueColor: const AlwaysStoppedAnimation(Color(0xFF4FC3F7)),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              const SizedBox(height: 8),
+              Text('$stepsOnEdge / $totalEdgeSteps steps',
+                  style: const TextStyle(fontSize: 18, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Segment progress
+          Text(
+            'Segment ${nav.currentStepIndex + 1} of ${nav.currentRoute.length}',
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+
+          // Next instruction preview
+          if (nextInstruction != null)
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.grey.shade800),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
-                'Next: Turn left',
-                style: TextStyle(fontSize: 18, color: Colors.grey),
+              child: Text(
+                nextInstruction,
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
+                textAlign: TextAlign.center,
               ),
             ),
 
-            const SizedBox(height: 48),
+          const Spacer(),
 
-            // Action buttons
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      // TODO: Repeat current instruction
-                    },
-                    icon: const Icon(Icons.volume_up),
-                    label: const Text('Repeat'),
+          // Action buttons
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _speakCurrentInstruction,
+                  icon: const Icon(Icons.volume_up),
+                  label: const Text('Repeat', style: TextStyle(fontSize: 16)),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: const Color(0xFF1E1E2E),
+                    foregroundColor: Colors.white,
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      // TODO: Speak current location
-                    },
-                    icon: const Icon(Icons.location_on),
-                    label: const Text('Where am I?'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _speakWhereAmI,
+                  icon: const Icon(Icons.location_on),
+                  label: const Text('Where?', style: TextStyle(fontSize: 16)),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: const Color(0xFF1E1E2E),
+                    foregroundColor: Colors.white,
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    context.read<NavigationService>().advanceStep();
+                    _speakCurrentInstruction();
+                  },
+                  icon: const Icon(Icons.skip_next),
+                  label: const Text('Skip', style: TextStyle(fontSize: 16)),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: const Color(0xFF4FC3F7),
+                    foregroundColor: Colors.black,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
