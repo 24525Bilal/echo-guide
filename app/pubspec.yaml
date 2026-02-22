@@ -1,0 +1,36 @@
+name: echo_guide
+description: Voice-guided indoor navigation for visually impaired
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+  provider: ^6.1.1
+  speech_to_text: ^6.6.0
+  flutter_tts: ^4.0.2
+  sensors_plus: ^4.0.2
+  flutter_compass: ^0.8.0
+  camera: ^0.11.0
+  google_mlkit_text_recognition: ^0.11.0
+  sqflite: ^2.3.0
+  path_provider: ^2.1.1
+  http: ^1.1.0
+  geolocator: ^11.0.0
+  vibration: ^1.8.4
+  image_picker: ^1.0.4
+  permission_handler: ^11.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/models/
