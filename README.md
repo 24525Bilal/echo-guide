@@ -94,4 +94,4 @@ See the `docs/` folder for detailed guides:
 
 ## License
 
-This project was built for [Hackathon Name] 2026.
+This project was built for Innovate 2.0 2026.
