@@ -1,0 +1,69 @@
+﻿Running Gradle task 'assembleDebug'...                          
+flutter : ../../runtime/vm/os_thread.cc: 349: error: 
+Could not start thread DartWorker: 22 (The device 
+does not recognize the command.
+At line:1 char:1
++ flutter build apk --debug > build_log.txt 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (../../r 
+   untime/v...ze the command.:String) [], RemoteExc  
+  eption
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+)
+Bad state: Generating kernel failed!
+
+Building native assets for package:objective_c 
+failed.
+Compilation of hook returned with exit code: 254.
+To reproduce run:
+D:\flutter 
+installation\flutter\bin\cache\dart-sdk\bin\dart 
+compile kernel --packages=D:\echo-guide\app\.dart_too
+l\package_config.json --output=D:\echo-guide\app\.dar
+t_tool\hooks_runner\objective_c\5574904b170c9235feeaa
+412ab295128\hook.dill --depfile=D:\echo-guide\app\.da
+rt_tool\hooks_runner\objective_c\5574904b170c9235feea
+a412ab295128\hook.dill.d C:\Users\hp\AppData\Local\Pu
+b\Cache\hosted\pub.dev\objective_c-9.3.0\hook\build.d
+art
+stderr:
+../../runtime/vm/os_thread.cc: 349: error: Could not 
+start thread DartWorker: 22 (The device does not 
+recognize the command.
+
+)
+Bad state: Generating kernel failed!
+
+stdout:
+Compiling C:\Users\hp\AppData\Local\Pub\Cache\hosted\
+pub.dev\objective_c-9.3.0\hook\build.dart to kernel 
+file D:\echo-guide\app\.dart_tool\hooks_runner\object
+ive_c\5574904b170c9235feeaa412ab295128\hook.dill.
+
+
+Target dart_build failed: Error: Building native 
+assets failed. See the logs for more details.
+
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task 
+':app:compileFlutterBuildDebug'.
+> Process 'command 'D:\flutter 
+installation\flutter\bin\flutter.bat'' finished with 
+non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack 
+trace.
+> Run with --info or --debug option to get more log 
+output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 45s
+Running Gradle task 'assembleDebug'...                             46.0s
+Gradle task assembleDebug failed with exit code 1

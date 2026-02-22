@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'dart:collection';
 import '../models/node.dart';
 import '../models/edge.dart';
 
@@ -158,7 +157,7 @@ class NavigationService extends ChangeNotifier {
       case 'down_elevator':
         return 'up_elevator';
       default:
-        return direction; // straight stays straight
+        return direction;
     }
   }
 

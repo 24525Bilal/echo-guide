@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'dart:math';
 import '../models/node.dart';
-import '../models/edge.dart';
 import '../config/constants.dart';
 
 /// Handles magnetic fingerprint matching and dead reckoning position tracking
@@ -49,9 +48,9 @@ class PositionService extends ChangeNotifier {
     }
 
     MatchConfidence confidence;
-    if (bestDistance < THRESHOLD_CONFIDENT) {
+    if (bestDistance < thresholdConfident) {
       confidence = MatchConfidence.confident;
-    } else if (bestDistance < THRESHOLD_PROBABLE) {
+    } else if (bestDistance < thresholdProbable) {
       confidence = MatchConfidence.probable;
     } else {
       confidence = MatchConfidence.none;
@@ -82,8 +81,8 @@ class PositionService extends ChangeNotifier {
     } else if (stepDetected) {
       // 2. Dead reckoning — update position based on step + heading
       double headingRad = compassHeading * pi / 180;
-      estimatedX += DEFAULT_STEP_LENGTH * sin(headingRad);
-      estimatedY += DEFAULT_STEP_LENGTH * cos(headingRad);
+      estimatedX += defaultStepLength * sin(headingRad);
+      estimatedY += defaultStepLength * cos(headingRad);
     }
 
     // 3. Update probable match
@@ -106,7 +105,7 @@ class PositionService extends ChangeNotifier {
     if (_referencePressure == null) return null;
 
     double diff = _referencePressure! - currentPressure;
-    int floorsChanged = (diff / FLOOR_HEIGHT_HPA).round();
+    int floorsChanged = (diff / floorHeightHpa).round();
     int newFloor = _referenceFloor + floorsChanged;
 
     if (newFloor != currentFloor) {

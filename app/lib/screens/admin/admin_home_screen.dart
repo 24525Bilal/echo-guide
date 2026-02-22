@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'building_form.dart';
+import 'building_list_screen.dart';
+import 'building_selector.dart';
+import 'magnetic_recorder.dart';
 
 /// Admin home screen — entry point for mapping buildings
 /// Person B owns this file
@@ -33,8 +37,12 @@ class AdminHomeScreen extends StatelessWidget {
               icon: Icons.add_location_alt,
               title: 'New Building',
               subtitle: 'Start mapping a new building',
-              onTap: () {
-                // TODO: Person B — navigate to building creation form
+              onTap: () async {
+                final buildingId = await Navigator.push<int>(
+                  context,
+                  MaterialPageRoute(builder: (c) => const BuildingFormScreen()),
+                );
+                // After creating building, you'd typically go to floor management
               },
             ),
             const SizedBox(height: 16),
@@ -45,7 +53,10 @@ class AdminHomeScreen extends StatelessWidget {
               title: 'Edit Building',
               subtitle: 'Modify an existing map',
               onTap: () {
-                // TODO: Person B — navigate to building list
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (c) => const BuildingListScreen()),
+                );
               },
             ),
             const SizedBox(height: 16),
@@ -56,7 +67,15 @@ class AdminHomeScreen extends StatelessWidget {
               title: 'Record Magnetic Data',
               subtitle: 'Walk to each node and record fingerprints',
               onTap: () {
-                // TODO: Person B — navigate to magnetic recorder
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (c) => BuildingSelectorScreen(
+                      title: 'Select Building to Record',
+                      onSelected: (b) => MagneticRecorderScreen(building: b),
+                    ),
+                  ),
+                );
               },
             ),
             const SizedBox(height: 16),
