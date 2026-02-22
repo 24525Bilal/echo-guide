@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/building.dart';
 import '../config/constants.dart';
@@ -84,6 +85,45 @@ class ApiService {
       return json.decode(respStr)['id'];
     }
     throw Exception('Failed to upload floor plan');
+  }
+
+  /// Upload floor plan using raw bytes (works on web + mobile)
+  Future<int> uploadFloorPlanBytes(int buildingId, int floorNumber,
+      String floorName, Uint8List? imageBytes, String? imageName) async {
+    if (imageBytes != null) {
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$apiBaseUrl/buildings/$buildingId/floors/'),
+      );
+      request.fields['floor_number'] = floorNumber.toString();
+      request.fields['floor_name'] = floorName;
+      request.files.add(http.MultipartFile.fromBytes(
+        'floor_plan_image',
+        imageBytes,
+        filename: imageName ?? 'floor_plan.jpg',
+      ));
+
+      var response = await request.send();
+      if (response.statusCode == 201) {
+        final respStr = await response.stream.bytesToString();
+        return json.decode(respStr)['id'];
+      }
+      throw Exception('Failed to upload floor plan');
+    } else {
+      // No image — just create the floor record
+      final response = await http.post(
+        Uri.parse('$apiBaseUrl/buildings/$buildingId/floors/'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'floor_number': floorNumber,
+          'floor_name': floorName,
+        }),
+      );
+      if (response.statusCode == 201) {
+        return json.decode(response.body)['id'];
+      }
+      throw Exception('Failed to create floor: ${response.body}');
+    }
   }
 
   /// Batch create nodes for a floor

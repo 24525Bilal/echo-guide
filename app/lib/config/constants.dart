@@ -3,7 +3,7 @@
 
 // API
 const String apiBaseUrl =
-    'http://192.168.128.79:8000/api'; // LAN IP for phone access
+    'http://localhost:8000/api'; // Local dev server
 
 // Magnetic matching thresholds
 const double thresholdConfident = 1.5;

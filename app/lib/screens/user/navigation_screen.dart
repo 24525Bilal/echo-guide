@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:vibration/vibration.dart';
+import 'dart:async';
 import '../../services/voice_service.dart';
 import '../../services/navigation_service.dart';
 import '../../services/sensor_service.dart';
+import '../../services/position_service.dart';
 
 /// Navigation active screen — shows current instruction, live step tracking, and progress
 class NavigationScreen extends StatefulWidget {
@@ -17,6 +19,7 @@ class NavigationScreen extends StatefulWidget {
 
 class _NavigationScreenState extends State<NavigationScreen> {
   int _lastStepCount = 0;
+  Timer? _positionTimer;
 
   @override
   void initState() {
@@ -26,6 +29,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _lastStepCount = sensors.stepCount;
     sensors.addListener(_onSensorUpdate);
 
+    // Start continuous position tracking loop (magnetic re-matching every 1.5s)
+    _positionTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
+      _updatePosition();
+    });
+
     // Speak the first instruction after a short delay
     Future.delayed(const Duration(milliseconds: 500), () {
       _speakCurrentInstruction();
@@ -34,11 +42,43 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   @override
   void dispose() {
+    _positionTimer?.cancel();
     try {
       final sensors = context.read<SensorService>();
       sensors.removeListener(_onSensorUpdate);
     } catch (_) {}
     super.dispose();
+  }
+
+  /// U8: Continuously re-match position using magnetic fingerprints
+  void _updatePosition() {
+    if (!mounted) return;
+    final sensors = context.read<SensorService>();
+    final nav = context.read<NavigationService>();
+    final pos = context.read<PositionService>();
+
+    pos.updatePosition(
+      magX: sensors.magX,
+      magY: sensors.magY,
+      magZ: sensors.magZ,
+      compassHeading: sensors.compassHeading,
+      stepDetected: false,
+      nodes: nav.allNodes,
+    );
+
+    // If magnetic match finds a node further along our route, auto-advance
+    if (pos.currentNode != null && nav.isNavigating) {
+      for (int i = nav.currentStepIndex; i < nav.currentRoute.length; i++) {
+        if (nav.currentRoute[i].toNodeId == pos.currentNode!.id) {
+          while (nav.currentStepIndex <= i &&
+              nav.currentStepIndex < nav.currentRoute.length) {
+            nav.advanceStep();
+          }
+          _speakCurrentInstruction();
+          break;
+        }
+      }
+    }
   }
 
   void _onSensorUpdate() {
@@ -264,21 +304,25 @@ class _NavigationScreenState extends State<NavigationScreen> {
           Icon(dirIcon, size: 80, color: const Color(0xFF4FC3F7)),
           const SizedBox(height: 16),
 
-          // Current instruction
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E1E2E),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              instruction,
-              style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
-              textAlign: TextAlign.center,
+          // Current instruction (live region for screen reader auto-announce)
+          Semantics(
+            liveRegion: true,
+            label: instruction,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E1E2E),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                instruction,
+                style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white),
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
           const SizedBox(height: 24),

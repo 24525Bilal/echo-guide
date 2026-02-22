@@ -9,7 +9,7 @@ import '../../models/node.dart';
 import 'navigation_screen.dart';
 
 /// Main screen for blind users — voice-first interface
-/// Person A owns this file
+/// Implements: U1 (Voice Control), U2 (Building Selection), U14 (Explore Mode)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -17,11 +17,14 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+enum _AppState { awaitingBuilding, awaitingDestination }
+
 class _HomeScreenState extends State<HomeScreen> {
-  String _statusText = 'Tap anywhere or say something';
+  String _statusText = 'Loading...';
   bool _isLoadingMap = false;
   List<Building> _buildings = [];
   Building? _selectedBuilding;
+  _AppState _appState = _AppState.awaitingBuilding;
 
   @override
   void initState() {
@@ -33,19 +36,73 @@ class _HomeScreenState extends State<HomeScreen> {
     final voice = context.read<VoiceService>();
     await voice.initialize();
 
-    // Start sensors
     final sensors = context.read<SensorService>();
     sensors.startSensors();
 
-    // Load buildings
+    // Speak welcome IMMEDIATELY — don't wait for network
+    await voice.speak(
+        'Welcome to Echo Guide. Where would you like to go? Tap the screen and speak your destination.');
+
+    // Load buildings in the background
     try {
       _buildings = await ApiService().getBuildings();
     } catch (e) {
       debugPrint('Could not load buildings: $e');
     }
 
-    await voice.speak(
-        'Welcome to Echo Guide. Where would you like to go? Tap the screen and speak your destination.');
+    if (_buildings.length == 1) {
+      // Auto-select the only building silently
+      try {
+        final nav = context.read<NavigationService>();
+        _selectedBuilding =
+            await ApiService().downloadMap(_buildings.first.id);
+        nav.loadMap(_selectedBuilding!);
+        if (mounted) {
+          setState(() {
+            _appState = _AppState.awaitingDestination;
+            _statusText = 'Where would you like to go?';
+          });
+        }
+      } catch (e, stack) {
+        debugPrint('Could not auto-load building: $e\n$stack');
+      }
+    } else if (_buildings.length > 1) {
+      if (mounted) {
+        setState(() {
+          _appState = _AppState.awaitingBuilding;
+          _statusText = 'Say a building name';
+        });
+      }
+    }
+  }
+
+  Future<void> _selectBuilding(Building summary) async {
+    final voice = context.read<VoiceService>();
+    final nav = context.read<NavigationService>();
+
+    setState(() {
+      _isLoadingMap = true;
+      _statusText = 'Loading map for ${summary.name}...';
+    });
+
+    try {
+      _selectedBuilding = await ApiService().downloadMap(summary.id);
+      nav.loadMap(_selectedBuilding!);
+      setState(() {
+        _appState = _AppState.awaitingDestination;
+        _isLoadingMap = false;
+        _statusText = 'Where would you like to go?';
+      });
+      await voice.speak(
+          'Map loaded for ${summary.name}. Where would you like to go? Tap the screen and speak your destination.');
+    } catch (e) {
+      setState(() {
+        _isLoadingMap = false;
+        _statusText = 'Failed to load map';
+      });
+      await voice.speak(
+          'Could not load the map for ${summary.name}. Please check your connection.');
+    }
   }
 
   void _startListening() async {
@@ -63,28 +120,53 @@ class _HomeScreenState extends State<HomeScreen> {
     final nav = context.read<NavigationService>();
     final cmd = command.toLowerCase();
 
-    // Handle "take me to X" / "go to X" / "navigate to X"
-    if (cmd.contains('take me to') ||
-        cmd.contains('go to') ||
-        cmd.contains('navigate to') ||
-        cmd.contains('find')) {
-      String dest = cmd
-          .replaceAll('take me to', '')
-          .replaceAll('go to', '')
-          .replaceAll('navigate to', '')
-          .replaceAll('find', '')
-          .trim();
+    // ── BUILDING SELECTION STATE ──
+    if (_appState == _AppState.awaitingBuilding) {
+      Building? match;
+      for (var b in _buildings) {
+        if (b.name.toLowerCase().contains(cmd) ||
+            cmd.contains(b.name.toLowerCase())) {
+          match = b;
+          break;
+        }
+      }
+      if (match != null) {
+        await _selectBuilding(match);
+      } else {
+        String names = _buildings.map((b) => b.name).join(', ');
+        await voice.speak(
+            'Building not found. Available: $names. Try again.');
+        setState(() => _statusText = 'Building not found');
+      }
+      return;
+    }
 
+    // ── DESTINATION / NAVIGATION COMMANDS ──
+
+    // Check if this sounds like a navigation request
+    bool isNavIntent = cmd.contains('take me') ||
+        cmd.contains('go to') ||
+        cmd.contains('navigate') ||
+        cmd.contains('find') ||
+        cmd.contains('want to go') ||
+        cmd.contains('like to go') ||
+        cmd.contains('get to') ||
+        cmd.contains('where is') ||
+        cmd.contains('bring me') ||
+        cmd.contains('lead me') ||
+        cmd.contains('directions');
+
+    if (isNavIntent) {
+      String dest = _extractDestination(cmd);
       if (dest.isEmpty) {
         await voice.speak('Please tell me where you want to go.');
         return;
       }
-
       await _navigateTo(dest);
       return;
     }
 
-    // Handle "where am I"
+    // "where am I"
     if (cmd.contains('where am i') || cmd.contains('my location')) {
       final sensors = context.read<SensorService>();
       Node? match =
@@ -97,14 +179,38 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Handle "help"
-    if (cmd.contains('help')) {
-      await voice.speak(
-          'You can say: Take me to Room 301. Or: Where am I. Or: What is around me.');
+    // U14: "what's around me" / "nearby" / "what is near"
+    if (cmd.contains('around me') ||
+        cmd.contains('what is near') ||
+        cmd.contains("what's near") ||
+        cmd.contains('nearby')) {
+      await _exploreNearby();
       return;
     }
 
-    // Handle "stop" / "cancel"
+    // "change building" / "switch building"
+    if (cmd.contains('change building') ||
+        cmd.contains('switch building') ||
+        cmd.contains('different building')) {
+      nav.stopNavigation();
+      setState(() {
+        _selectedBuilding = null;
+        _appState = _AppState.awaitingBuilding;
+        _statusText = 'Say a building name';
+      });
+      String names = _buildings.map((b) => b.name).join(', ');
+      await voice.speak('Available buildings: $names. Say a building name.');
+      return;
+    }
+
+    // "help"
+    if (cmd.contains('help')) {
+      await voice.speak(
+          'You can say: Take me to Room 301. Or: Where am I. Or: What is around me. Or: How far. Or: Stop.');
+      return;
+    }
+
+    // "stop" / "cancel"
     if (cmd.contains('stop') || cmd.contains('cancel')) {
       nav.stopNavigation();
       await voice.speak('Navigation cancelled.');
@@ -112,15 +218,148 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Default: try to find a matching destination
-    await _navigateTo(cmd);
+    // "repeat"
+    if (cmd.contains('repeat')) {
+      String? instruction = nav.getCurrentInstruction();
+      if (instruction != null) {
+        await voice.speak(instruction);
+      } else {
+        await voice.speak('No active navigation. Tell me where to go.');
+      }
+      return;
+    }
+
+    // "how far" / "remaining"
+    if (cmd.contains('how far') || cmd.contains('remaining')) {
+      if (nav.isNavigating) {
+        int remaining = nav.getRemainingSteps();
+        await voice.speak(
+            '$remaining steps remaining to ${nav.destination?.name ?? "destination"}.');
+      } else {
+        await voice.speak('No active navigation.');
+      }
+      return;
+    }
+
+    // Default: try as a destination name (extract keywords first)
+    String extracted = _extractDestination(cmd);
+    if (extracted.isNotEmpty) {
+      await _navigateTo(extracted);
+    } else {
+      await voice.speak(
+          'I did not understand that. Say: Take me to, followed by a place name. Or say Help.');
+    }
+  }
+
+  /// Smart NLP extraction — strips natural speech patterns to find the destination
+  /// Handles: "I would like to go to the kitchen", "can you take me to room 301",
+  /// "where is the restroom", "kitchen", etc.
+  String _extractDestination(String command) {
+    String text = command.toLowerCase().trim();
+
+    // 1. Remove navigation intent phrases (longest first!)
+    const intentPhrases = [
+      'i would like to go to',
+      'i want to go to',
+      'i would like to find',
+      'i need to go to',
+      'i need to get to',
+      'i want to find',
+      'can you take me to',
+      'could you take me to',
+      'please take me to',
+      'please navigate to',
+      'please find',
+      'how do i get to',
+      'show me how to get to',
+      'give me directions to',
+      'navigate me to',
+      'directions to',
+      'take me to',
+      'bring me to',
+      'lead me to',
+      'navigate to',
+      'show me',
+      'go to',
+      'get to',
+      'find',
+      'where is',
+      'where are',
+    ];
+
+    for (var phrase in intentPhrases) {
+      if (text.contains(phrase)) {
+        text = text.replaceFirst(phrase, '');
+        break; // Only remove one (the longest matching)
+      }
+    }
+
+    // 2. Remove filler/stop words
+    const fillers = [
+      'the', 'a', 'an', 'please', 'can you', 'could you',
+      'i want', 'i need', 'to', 'me', 'for', 'some',
+      'nearest', 'closest',
+    ];
+    for (var filler in fillers) {
+      text = text.replaceAll(RegExp('\\b$filler\\b'), '');
+    }
+
+    // 3. Clean up extra whitespace
+    text = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+    return text;
+  }
+
+  /// U14: Explore Mode — list nearby locations
+  Future<void> _exploreNearby() async {
+    final voice = context.read<VoiceService>();
+    final nav = context.read<NavigationService>();
+
+    if (_selectedBuilding == null) {
+      await voice.speak('Please select a building first.');
+      return;
+    }
+
+    final sensors = context.read<SensorService>();
+    Node? currentPos =
+        nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
+    currentPos ??= nav.findNearestEntrance();
+
+    if (currentPos == null) {
+      await voice.speak('I cannot determine your location.');
+      return;
+    }
+
+    // Find nearby nodes connected by edges
+    Set<String> nearby = {};
+    for (var edge in nav.allEdges) {
+      Node? target;
+      if (edge.fromNodeId == currentPos.id) {
+        target =
+            nav.allNodes.where((n) => n.id == edge.toNodeId).firstOrNull;
+      } else if (edge.toNodeId == currentPos.id) {
+        target =
+            nav.allNodes.where((n) => n.id == edge.fromNodeId).firstOrNull;
+      }
+      if (target != null && target.nodeType != 'junction') {
+        nearby.add('${target.name}, ${edge.distanceSteps} steps away');
+      }
+    }
+
+    if (nearby.isEmpty) {
+      await voice.speak('There are no notable locations near you right now.');
+    } else {
+      String list = nearby.take(5).join('. ');
+      await voice.speak('Nearby locations: $list.');
+      setState(() => _statusText = 'Nearby: ${nearby.take(5).join(', ')}');
+    }
   }
 
   Future<void> _navigateTo(String destinationName) async {
     final voice = context.read<VoiceService>();
     final nav = context.read<NavigationService>();
 
-    // Load map if not loaded
+    // If no building selected, try to auto-select
     if (_selectedBuilding == null) {
       if (_buildings.isEmpty) {
         setState(() => _isLoadingMap = true);
@@ -134,16 +373,14 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         setState(() => _isLoadingMap = false);
       }
-
       if (_buildings.isEmpty) {
         await voice.speak('No buildings have been mapped yet.');
         return;
       }
-
-      // Download full map of first building
       setState(() => _isLoadingMap = true);
       try {
-        _selectedBuilding = await ApiService().downloadMap(_buildings.first.id);
+        _selectedBuilding =
+            await ApiService().downloadMap(_buildings.first.id);
         nav.loadMap(_selectedBuilding!);
       } catch (e) {
         await voice.speak('Could not load the building map.');
@@ -156,12 +393,14 @@ class _HomeScreenState extends State<HomeScreen> {
     // Find destination node
     Node? destNode = nav.findNodeByName(destinationName);
     if (destNode == null) {
-      await voice.speak('I could not find $destinationName. Try another name.');
-      setState(() => _statusText = 'Destination "$destinationName" not found');
+      await voice.speak(
+          'I could not find $destinationName. Try another name.');
+      setState(
+          () => _statusText = 'Destination "$destinationName" not found');
       return;
     }
 
-    // Find start node (use magnetic matching or fall back to entrance)
+    // Find start node (magnetic matching or fallback to entrance)
     final sensors = context.read<SensorService>();
     Node? startNode =
         nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
@@ -180,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Announce route
+    // Announce route summary
     await voice.speak(nav.getRouteSummary());
 
     // Navigate to the active navigation screen
@@ -188,7 +427,7 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => NavigationScreen(destination: destNode.name),
+          builder: (_) => NavigationScreen(destination: destNode!.name),
         ),
       );
     }
@@ -201,60 +440,95 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('Echo Guide'),
         backgroundColor: const Color(0xFF1E1E2E),
       ),
-      body: GestureDetector(
-        onTap: _startListening,
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          color: const Color(0xFF121212),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_isLoadingMap)
-                const Column(
-                  children: [
-                    CircularProgressIndicator(color: Color(0xFF4FC3F7)),
-                    SizedBox(height: 16),
-                    Text('Loading map...',
-                        style: TextStyle(color: Colors.grey, fontSize: 18)),
-                  ],
-                )
-              else ...[
-                Consumer<VoiceService>(
-                  builder: (context, voice, _) {
-                    return Icon(
-                      Icons.mic,
-                      size: 120,
-                      color: voice.isListening
-                          ? const Color(0xFF4FC3F7)
-                          : Colors.grey,
-                    );
-                  },
-                ),
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    _statusText,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                    textAlign: TextAlign.center,
+      body: Semantics(
+        label: 'Echo Guide main screen. Tap anywhere to speak a command.',
+        child: GestureDetector(
+          onTap: _startListening,
+          child: Container(
+            width: double.infinity,
+            height: double.infinity,
+            color: const Color(0xFF121212),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (_isLoadingMap)
+                  Semantics(
+                    label: 'Loading map, please wait',
+                    child: const Column(
+                      children: [
+                        CircularProgressIndicator(color: Color(0xFF4FC3F7)),
+                        SizedBox(height: 16),
+                        Text('Loading map...',
+                            style:
+                                TextStyle(color: Colors.grey, fontSize: 18)),
+                      ],
+                    ),
+                  )
+                else ...[
+                  Consumer<VoiceService>(
+                    builder: (context, voice, _) {
+                      return Semantics(
+                        label: voice.isListening
+                            ? 'Microphone active, listening'
+                            : 'Tap anywhere to activate microphone',
+                        child: Icon(
+                          Icons.mic,
+                          size: 120,
+                          color: voice.isListening
+                              ? const Color(0xFF4FC3F7)
+                              : Colors.grey,
+                        ),
+                      );
+                    },
                   ),
-                ),
-                const SizedBox(height: 48),
-                Consumer<VoiceService>(
-                  builder: (context, voice, _) {
-                    return Text(
-                      voice.lastRecognizedText,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyLarge
-                          ?.copyWith(color: const Color(0xFF4FC3F7)),
-                      textAlign: TextAlign.center,
-                    );
-                  },
-                ),
+                  const SizedBox(height: 24),
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        _statusText,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 48),
+                  Consumer<VoiceService>(
+                    builder: (context, voice, _) {
+                      return Text(
+                        voice.lastRecognizedText,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyLarge
+                            ?.copyWith(color: const Color(0xFF4FC3F7)),
+                        textAlign: TextAlign.center,
+                      );
+                    },
+                  ),
+                  if (_selectedBuilding != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: Semantics(
+                        label: 'Current building: ${_selectedBuilding!.name}',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E1E2E),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '📍 ${_selectedBuilding!.name}',
+                            style: const TextStyle(
+                                color: Color(0xFF81C784), fontSize: 14),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

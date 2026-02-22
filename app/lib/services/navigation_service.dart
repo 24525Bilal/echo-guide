@@ -300,15 +300,53 @@ class NavigationService extends ChangeNotifier {
     return null;
   }
 
-  /// Find a node by name (for voice search)
+  /// Find a node by name using multi-strategy fuzzy matching
+  /// Handles: exact match, contains, reverse contains, word-by-word scoring
   Node? findNodeByName(String name) {
-    String nameLower = name.toLowerCase();
+    String query = name.toLowerCase().trim();
+    if (query.isEmpty) return null;
+
+    // 1. Exact match
     for (var node in _allNodes) {
-      if (node.name.toLowerCase().contains(nameLower)) {
-        return node;
+      if (node.name.toLowerCase() == query) return node;
+    }
+
+    // 2. Node name contains the query (e.g., query="kitchen" matches "Staff Kitchen")
+    for (var node in _allNodes) {
+      if (node.name.toLowerCase().contains(query)) return node;
+    }
+
+    // 3. Query contains the node name (e.g., query="go to the kitchen area" matches "Kitchen")
+    for (var node in _allNodes) {
+      if (query.contains(node.name.toLowerCase())) return node;
+    }
+
+    // 4. Word-by-word scoring — find the node with the most matching words
+    List<String> queryWords =
+        query.split(' ').where((w) => w.length > 1).toList();
+    if (queryWords.isEmpty) return null;
+
+    Node? bestMatch;
+    int bestScore = 0;
+
+    for (var node in _allNodes) {
+      if (node.nodeType == 'junction') continue; // Skip junctions
+      String nodeName = node.name.toLowerCase();
+      int score = 0;
+      for (var word in queryWords) {
+        if (nodeName.contains(word)) score += 2; // Strong match
+      }
+      // Also check if any word in the node name appears in the query
+      for (var nodeWord in nodeName.split(' ')) {
+        if (nodeWord.length > 1 && query.contains(nodeWord)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestMatch = node;
       }
     }
-    return null;
+
+    return bestMatch;
   }
 
   /// Find the nearest entrance node
