@@ -3,6 +3,22 @@ allprojects {
         google()
         mavenCentral()
     }
+    configurations.all {
+        resolutionStrategy {
+            force("androidx.concurrent:concurrent-futures:1.2.0")
+            force("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+            force("com.google.guava:guava:31.1-android")
+        }
+    }
+}
+
+subprojects {
+    afterEvaluate {
+        project.dependencies {
+            add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+            add("implementation", "com.google.guava:guava:38.0-android")
+        }
+    }
 }
 
 val newBuildDir: Directory =

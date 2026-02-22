@@ -36,6 +36,29 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
   Offset? _calibrationStart;
   bool _isCalibrating = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Load existing nodes and edges into temp lists for editing
+    _temporaryNodes.addAll(widget.floor.nodes);
+    
+    // Convert Floor's Edge objects to TempEdge for the painter
+    for (var edge in widget.floor.edges) {
+      final from = _temporaryNodes.where((n) => n.id == edge.fromNodeId).firstOrNull;
+      final to = _temporaryNodes.where((n) => n.id == edge.toNodeId).firstOrNull;
+      if (from != null && to != null) {
+        _temporaryEdges.add(TempEdge(
+          fromNode: from,
+          toNode: to,
+          distanceMeters: edge.distanceMeters,
+          distanceSteps: edge.distanceSteps,
+          direction: edge.direction,
+          instruction: edge.instruction,
+        ));
+      }
+    }
+  }
+
   // Node types for dropdown
   static const List<String> _nodeTypes = [
     'junction',
@@ -471,7 +494,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
               content: Text(
                   '✅ Saved ${_temporaryNodes.length} nodes and ${_temporaryEdges.length} paths!')),
         );
-        Navigator.pop(context);
+        Navigator.pop(context, true); // Return true to trigger refresh
       }
     } catch (e) {
       if (mounted) {

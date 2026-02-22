@@ -119,6 +119,21 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         subtitle:
             Text('${building.address} • ${building.floors.length} floors'),
+        onExpansionChanged: (expanded) async {
+          if (expanded) {
+            // Lazy load the full building map with nodes/edges if we haven't yet
+            // This ensures floor tiles can show node lists
+            try {
+              final fullBuilding = await ApiService().downloadMap(building.id);
+              if (mounted) {
+                setState(() {
+                  final idx = _buildings.indexWhere((b) => b.id == building.id);
+                  if (idx != -1) _buildings[idx] = fullBuilding;
+                });
+              }
+            } catch (_) {}
+          }
+        },
         children: [
           // List existing floors
           if (building.floors.isEmpty)
@@ -144,7 +159,8 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
                     builder: (_) => FloorFormScreen(buildingId: building.id)),
               );
               if (result == true) {
-                _loadBuildings();
+                // Refresh full building map to see the new floor
+                _refreshBuilding(building.id);
               }
             },
           ),
@@ -160,12 +176,15 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
                 final fullBuilding =
                     await ApiService().downloadMap(building.id);
                 if (mounted) {
-                  Navigator.push(
+                  final result = await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) =>
                             MagneticRecorderScreen(building: fullBuilding),
                       ));
+                  if (result == true) {
+                    _refreshBuilding(building.id);
+                  }
                 }
               } catch (e) {
                 if (mounted) {
@@ -182,8 +201,8 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
   }
 
   Widget _buildFloorTile(Building building, Floor floor) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+    return ExpansionTile(
+      tilePadding: const EdgeInsets.symmetric(horizontal: 24),
       leading: Icon(
         floor.floorPlanUrl != null ? Icons.map : Icons.image_not_supported,
         color:
@@ -191,18 +210,90 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
       ),
       title: Text(floor.floorName),
       subtitle: Text(
-          'Floor ${floor.floorNumber}${floor.floorPlanUrl != null ? " • Has floor plan" : " • No floor plan"}'),
-      trailing: const Icon(Icons.edit_location_alt, color: Color(0xFF4FC3F7)),
-      onTap: () async {
-        // Navigate to Map Editor for this floor
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => MapEditorScreen(building: building, floor: floor),
+          'Floor ${floor.floorNumber} • ${floor.nodes.length} nodes registered'),
+      trailing: IconButton(
+        icon: const Icon(Icons.edit_location_alt, color: Color(0xFF4FC3F7)),
+        onPressed: () async {
+          // Navigate to Map Editor for this floor
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MapEditorScreen(building: building, floor: floor),
+            ),
+          );
+          if (result == true) {
+            _refreshBuilding(building.id);
+          }
+        },
+      ),
+      children: [
+        if (floor.nodes.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('No nodes on this floor yet.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Nodes registered:', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                ...floor.nodes.map((node) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _getIconForType(node.nodeType),
+                        size: 14,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          node.name,
+                          style: const TextStyle(fontSize: 13, color: Colors.white),
+                        ),
+                      ),
+                      if (node.hasMagneticData)
+                        const Icon(Icons.sensors, size: 14, color: Colors.green),
+                      if (node.hasVisualData)
+                        const Icon(Icons.camera_alt, size: 14, color: Colors.blue),
+                      if (!node.hasMagneticData && !node.hasVisualData)
+                        const Text('unmapped', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                    ],
+                  ),
+                )),
+              ],
+            ),
           ),
-        );
-        _loadBuildings(); // Refresh after editing
-      },
+      ],
     );
+  }
+
+  IconData _getIconForType(String type) {
+    switch (type.toLowerCase()) {
+      case 'room': return Icons.door_front_door;
+      case 'shop': return Icons.shopping_bag;
+      case 'restroom': return Icons.wc;
+      case 'elevator': return Icons.elevator;
+      case 'staircase': return Icons.stairs;
+      case 'entrance': return Icons.login;
+      case 'exit': return Icons.logout;
+      default: return Icons.place;
+    }
+  }
+
+  Future<void> _refreshBuilding(int buildingId) async {
+    try {
+      final fullBuilding = await ApiService().downloadMap(buildingId);
+      if (mounted) {
+        setState(() {
+          final idx = _buildings.indexWhere((b) => b.id == buildingId);
+          if (idx != -1) _buildings[idx] = fullBuilding;
+        });
+      }
+    } catch (_) {}
   }
 }

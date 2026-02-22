@@ -1,0 +1,29 @@
+
+Windows IP Configuration
+
+
+Wireless LAN adapter Wi-Fi 2:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter Wi-Fi 5:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter Wi-Fi:
+
+   Connection-specific DNS Suffix  . : 
+   IPv6 Address. . . . . . . . . . . : 2409:40f3:2082:26d7:5fe8:6447:b01b:808d
+   Temporary IPv6 Address. . . . . . : 2409:40f3:2082:26d7:9102:73d3:9ef0:a905
+   Link-local IPv6 Address . . . . . : fe80::b23:9363:fea:e2ad%11
+   IPv4 Address. . . . . . . . . . . : 192.168.128.57
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : fe80::9c7c:6aff:fedd:a645%11
+                                       192.168.128.154
+
+Ethernet adapter Bluetooth Network Connection:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 

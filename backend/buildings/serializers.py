@@ -8,6 +8,7 @@ class NodeSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'node_type', 'x_position', 'y_position',
                   'mag_x', 'mag_y', 'mag_z',
                   'mag_magnitude', 'mag_variance', 'mag_std_dev',
+                  'image_paths', 'feature_descriptors', 'expected_heading',
                   'signboard_text']
 
 

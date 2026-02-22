@@ -1,10 +1,13 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:sensors_plus/sensors_plus.dart';
+import 'package:camera/camera.dart';
 import '../../models/building.dart';
 import '../../models/node.dart';
 import '../../services/api_service.dart';
+import '../../services/image_matcher_service.dart';
 
 class MagneticRecorderScreen extends StatefulWidget {
   final Building building;
@@ -36,9 +39,14 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
   final List<double> _magBuffer = [];
   static const int _bufferSize = 15;
 
+  CameraController? _cameraController;
+  List<double> _capturedFeatures = [];
+  bool _isCapturingImage = false;
+
   @override
   void initState() {
     super.initState();
+    _initCamera();
     _liveSub = magnetometerEventStream().listen((event) {
       if (mounted) {
         double mag =
@@ -56,11 +64,35 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
     });
   }
 
+  Future<void> _initCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) return;
+      
+      final backCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+      
+      _cameraController = CameraController(
+        backCamera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+      
+      await _cameraController!.initialize();
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('Error initializing camera: $e');
+    }
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
     _subscription?.cancel();
     _liveSub?.cancel();
+    _cameraController?.dispose();
     super.dispose();
   }
 
@@ -146,6 +178,25 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
                   style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
 
+              if (_capturedFeatures.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withAlpha(30),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue.withAlpha(80)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.camera_alt, color: Colors.blue),
+                      SizedBox(width: 12),
+                      Expanded(child: Text('📷 Visual Fingerprint Captured!', style: TextStyle(fontWeight: FontWeight.bold))),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+
               // SMART fingerprint (the key value)
               Container(
                 padding: const EdgeInsets.all(12),
@@ -186,6 +237,32 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+
+              // Visual representation notice
+              if (_capturedFeatures.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withAlpha(20),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.withAlpha(50)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 16),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'No Visual Fingerprint. Camera-based localization will not work for this node.',
+                          style: TextStyle(color: Colors.orange, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_capturedFeatures.isNotEmpty)
+                const Text('✅ Visual Fingerprint attached', style: TextStyle(color: Colors.blue, fontSize: 11)),
               const SizedBox(height: 12),
 
               // Raw values (for reference)
@@ -249,6 +326,7 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
           'mag_magnitude': magnitude,
           'mag_variance': variance,
           'mag_std_dev': stdDev,
+          'feature_descriptors': _capturedFeatures,
         }
       ]);
 
@@ -281,10 +359,11 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
         title: const Text('Magnetic Recorder'),
         backgroundColor: const Color(0xFF1E1E2E),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Live sensor display
             Container(
@@ -359,13 +438,73 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
                             '${n.name} (${n.nodeType})${n.hasMagneticData ? " ✅ ${n.magMagnitude!.toStringAsFixed(0)}μT" : ""}'),
                       ))
                   .toList(),
-              onChanged: (val) => setState(() => _selectedNode = val),
+              onChanged: (val) => setState(() {
+                  _selectedNode = val;
+                  _capturedFeatures.clear();
+              }),
             ),
+
+            const SizedBox(height: 16),
+            
+            // Visual mapping capture
+            const Text('Step 3: Capture Visual Profile (Camera)',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            if (_cameraController != null && _cameraController!.value.isInitialized) ...[
+              Container(
+                height: 150,
+                width: double.infinity,
+                clipBehavior: Clip.hardEdge,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade800),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: _cameraController!.value.previewSize?.height ?? 1,
+                        height: _cameraController!.value.previewSize?.width ?? 1,
+                        child: CameraPreview(_cameraController!),
+                      ),
+                    ),
+                    if (_capturedFeatures.isNotEmpty)
+                      Container(
+                        color: Colors.green.withOpacity(0.3),
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.check_circle, color: Colors.white, size: 64),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: _selectedNode == null || _isCapturingImage ? null : _captureNodeImage,
+                icon: const Icon(Icons.camera),
+                label: Text(_isCapturingImage ? 'Extracting...' : 'Capture Features'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _capturedFeatures.isNotEmpty ? Colors.green : Colors.blueAccent,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ] else
+              Container(
+                height: 100,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Colors.grey.shade900, borderRadius: BorderRadius.circular(12)),
+                child: const Text('Camera unavailable', style: TextStyle(color: Colors.grey)),
+              ),
 
             const SizedBox(height: 16),
 
             // Timer display
-            Expanded(
+            const SizedBox(height: 16),
+            
+            // Timer display
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -417,6 +556,38 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
           ],
         ),
       ),
+    ),
     );
+  }
+
+  Future<void> _captureNodeImage() async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+    
+    setState(() => _isCapturingImage = true);
+    
+    try {
+      final file = await _cameraController!.takePicture();
+      final bytes = await file.readAsBytes();
+      
+      // Extract the 65-element vector
+      final features = await ImageMatcherService.extractFeatures(bytes);
+      
+      if (mounted) {
+        setState(() {
+          _capturedFeatures = features;
+          _isCapturingImage = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Visual fingerprint captured successfully! ✅'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isCapturingImage = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to capture image: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 }

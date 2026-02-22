@@ -1,0 +1,39 @@
+Running Gradle task 'assembleDebug'...                          
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/C:/Users/lisha/.gradle/wrapper/dists/gradle-8.14-all/c2qonpi39x1mddn7hk5gh9iqj/gradle-8.14/lib/native-platform-0.22-milestone-28.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+lib/screens/admin/building_list_screen.dart:163:17: Error: The method '_refreshBuilding' isn't defined for the type '_BuildingListScreenState'.
+ - '_BuildingListScreenState' is from 'package:echo_guide/screens/admin/building_list_screen.dart' ('lib/screens/admin/building_list_screen.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_refreshBuilding'.
+                _refreshBuilding(building.id);
+                ^^^^^^^^^^^^^^^^
+lib/screens/admin/building_list_screen.dart:186:21: Error: The method '_refreshBuilding' isn't defined for the type '_BuildingListScreenState'.
+ - '_BuildingListScreenState' is from 'package:echo_guide/screens/admin/building_list_screen.dart' ('lib/screens/admin/building_list_screen.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_refreshBuilding'.
+                    _refreshBuilding(building.id);
+                    ^^^^^^^^^^^^^^^^
+lib/screens/admin/building_list_screen.dart:225:13: Error: The method '_refreshBuilding' isn't defined for the type '_BuildingListScreenState'.
+ - '_BuildingListScreenState' is from 'package:echo_guide/screens/admin/building_list_screen.dart' ('lib/screens/admin/building_list_screen.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_refreshBuilding'.
+            _refreshBuilding(building.id);
+            ^^^^^^^^^^^^^^^^
+Target kernel_snapshot_program failed: Exception
+
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileFlutterBuildDebug'.
+> Process 'command 'C:\flutter\bin\flutter.bat'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 6s
+Running Gradle task 'assembleDebug'...                              7.0s
+Gradle task assembleDebug failed with exit code 1

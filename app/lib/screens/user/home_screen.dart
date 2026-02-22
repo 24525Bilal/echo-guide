@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
 import '../../services/voice_service.dart';
 import '../../services/navigation_service.dart';
 import '../../services/sensor_service.dart';
 import '../../services/api_service.dart';
+import 'package:camera/camera.dart';
+import '../../services/offline_storage_service.dart';
 import '../../models/building.dart';
 import '../../models/node.dart';
+import '../../services/image_matcher_service.dart';
 import 'navigation_screen.dart';
 
 /// Main screen for blind users — voice-first interface
@@ -25,11 +29,42 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Building> _buildings = [];
   Building? _selectedBuilding;
   _AppState _appState = _AppState.awaitingBuilding;
+  CameraController? _cameraController;
 
   @override
   void initState() {
     super.initState();
+    _initCamera();
     _initServices();
+  }
+
+  @override
+  void dispose() {
+    _cameraController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) return;
+      
+      final backCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+      
+      _cameraController = CameraController(
+        backCamera,
+        ResolutionPreset.low,
+        enableAudio: false,
+      );
+      
+      await _cameraController!.initialize();
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('Error initializing camera on home screen: $e');
+    }
   }
 
   Future<void> _initServices() async {
@@ -51,11 +86,23 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (_buildings.length == 1) {
-      // Auto-select the only building silently
+      // Auto-select the only building
       try {
         final nav = context.read<NavigationService>();
-        _selectedBuilding =
-            await ApiService().downloadMap(_buildings.first.id);
+
+        if (kIsWeb) {
+          // sqflite doesn't work on web — use API directly
+          _selectedBuilding =
+              await ApiService().downloadMap(_buildings.first.id);
+        } else {
+          // Mobile: use offline cache first, API fallback
+          final offline = context.read<OfflineStorageService>();
+          _selectedBuilding =
+              await offline.getCachedBuilding(_buildings.first.id);
+          _selectedBuilding ??=
+              await offline.downloadAndCache(_buildings.first.id);
+        }
+
         nav.loadMap(_selectedBuilding!);
         if (mounted) {
           setState(() {
@@ -86,7 +133,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      _selectedBuilding = await ApiService().downloadMap(summary.id);
+      if (kIsWeb) {
+        // sqflite doesn't work on web — use API directly
+        _selectedBuilding = await ApiService().downloadMap(summary.id);
+      } else {
+        // Mobile: cache-first
+        final offline = context.read<OfflineStorageService>();
+        _selectedBuilding = await offline.getCachedBuilding(summary.id);
+        _selectedBuilding ??= await offline.downloadAndCache(summary.id);
+      }
+
       nav.loadMap(_selectedBuilding!);
       setState(() {
         _appState = _AppState.awaitingDestination;
@@ -169,12 +225,30 @@ class _HomeScreenState extends State<HomeScreen> {
     // "where am I"
     if (cmd.contains('where am i') || cmd.contains('my location')) {
       final sensors = context.read<SensorService>();
-      Node? match =
-          nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
+      
+      Node? match;
+      
+      // 1. Try Visual Matching first (most accurate if user is holding phone up)
+      if (_cameraController != null && _cameraController!.value.isInitialized) {
+        try {
+          final file = await _cameraController!.takePicture();
+          final bytes = await file.readAsBytes();
+          final visualMatch = await ImageMatcherService.findBestMatch(bytes, nav.allNodes);
+          if (visualMatch != null) {
+            match = visualMatch.node;
+          }
+        } catch (e) {
+          debugPrint('Visual match error in home screen: $e');
+        }
+      }
+      
+      // 2. Fallback to magnetic if visual failed
+      match ??= nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
+      
       if (match != null) {
         await voice.speak('You are near ${match.name}.');
       } else {
-        await voice.speak('I cannot determine your exact location right now.');
+        await voice.speak('I cannot determine your exact location right now. Try pointing your camera around.');
       }
       return;
     }
@@ -321,8 +395,23 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final sensors = context.read<SensorService>();
-    Node? currentPos =
-        nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
+    
+    Node? currentPos;
+    
+    // 1. Try Visual Matching for explore mode
+    if (_cameraController != null && _cameraController!.value.isInitialized) {
+      try {
+        final file = await _cameraController!.takePicture();
+        final bytes = await file.readAsBytes();
+        final visualMatch = await ImageMatcherService.findBestMatch(bytes, nav.allNodes);
+        if (visualMatch != null) {
+          currentPos = visualMatch.node;
+        }
+      } catch (_) {}
+    }
+    
+    // 2. Fallback
+    currentPos ??= nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
     currentPos ??= nav.findNearestEntrance();
 
     if (currentPos == null) {
@@ -400,10 +489,25 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Find start node (magnetic matching or fallback to entrance)
+    // Find start node (try visual, then magnetic, then nearest entrance)
     final sensors = context.read<SensorService>();
-    Node? startNode =
-        nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
+    
+    Node? startNode;
+    
+    // 1. Visual matching at start
+    if (_cameraController != null && _cameraController!.value.isInitialized) {
+      try {
+        final file = await _cameraController!.takePicture();
+        final bytes = await file.readAsBytes();
+        final visualMatch = await ImageMatcherService.findBestMatch(bytes, nav.allNodes);
+        if (visualMatch != null) {
+          startNode = visualMatch.node;
+        }
+      } catch (_) {}
+    }
+    
+    // 2. Fallbacks
+    startNode ??= nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
     startNode ??= nav.findNearestEntrance();
 
     if (startNode == null) {
@@ -436,18 +540,42 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text('Echo Guide'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: Colors.black54,
+        elevation: 0,
       ),
-      body: Semantics(
-        label: 'Echo Guide main screen. Tap anywhere to speak a command.',
-        child: GestureDetector(
-          onTap: _startListening,
-          child: Container(
-            width: double.infinity,
-            height: double.infinity,
-            color: const Color(0xFF121212),
+      body: Stack(
+        children: [
+          // Background Camera Preview
+          if (_cameraController != null && _cameraController!.value.isInitialized)
+            SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: _cameraController!.value.previewSize?.height ?? 1,
+                  height: _cameraController!.value.previewSize?.width ?? 1,
+                  child: CameraPreview(_cameraController!),
+                ),
+              ),
+            )
+          else
+            Container(color: const Color(0xFF121212)),
+
+          // Dark overlay to make text readable
+          Container(color: Colors.black54),
+
+          // Main UI overlaid on top
+          SafeArea(
+            child: Semantics(
+              label: 'Echo Guide main screen. Tap anywhere to speak a command.',
+              child: GestureDetector(
+                onTap: _startListening,
+                child: Container(
+                  width: double.infinity,
+                  height: double.infinity,
+                  color: Colors.transparent,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -532,6 +660,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    ),
+    ],
+    ),
     );
   }
 }

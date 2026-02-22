@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:vibration/vibration.dart';
 import 'dart:async';
+import 'dart:typed_data';
+import 'package:camera/camera.dart';
 import '../../services/voice_service.dart';
+import '../../services/image_matcher_service.dart';
 import '../../services/navigation_service.dart';
 import '../../services/sensor_service.dart';
 import '../../services/position_service.dart';
+import '../../services/sensor_fusion_service.dart';
+import '../../models/node.dart';
 
 /// Navigation active screen — shows current instruction, live step tracking, and progress
 class NavigationScreen extends StatefulWidget {
@@ -20,10 +25,14 @@ class NavigationScreen extends StatefulWidget {
 class _NavigationScreenState extends State<NavigationScreen> {
   int _lastStepCount = 0;
   Timer? _positionTimer;
+  CameraController? _cameraController;
+  Timer? _cameraTimer;
+  bool _isProcessingImage = false;
 
   @override
   void initState() {
     super.initState();
+    _initCamera();
     // Start listening to step changes
     final sensors = context.read<SensorService>();
     _lastStepCount = sensors.stepCount;
@@ -43,6 +52,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   @override
   void dispose() {
     _positionTimer?.cancel();
+    _cameraTimer?.cancel();
+    _cameraController?.dispose();
     try {
       final sensors = context.read<SensorService>();
       sensors.removeListener(_onSensorUpdate);
@@ -50,13 +61,68 @@ class _NavigationScreenState extends State<NavigationScreen> {
     super.dispose();
   }
 
-  /// U8: Continuously re-match position using magnetic fingerprints
+  Future<void> _initCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) return;
+      
+      final backCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+      
+      _cameraController = CameraController(
+        backCamera,
+        ResolutionPreset.low,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+      
+      await _cameraController!.initialize();
+      if (!mounted) return;
+      setState(() {});
+      
+      // Every 2 seconds, take a frame and match it
+      _cameraTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        _processCameraFrame();
+      });
+    } catch (e) {
+      debugPrint('Error initializing camera: $e');
+    }
+  }
+
+  Future<void> _processCameraFrame() async {
+    if (!mounted || _cameraController == null || !_cameraController!.value.isInitialized) return;
+    if (_isProcessingImage) return;
+    
+    _isProcessingImage = true;
+    try {
+      final XFile file = await _cameraController!.takePicture();
+      final Uint8List bytes = await file.readAsBytes();
+      
+      final nav = context.read<NavigationService>();
+      final fusion = context.read<SensorFusionService>();
+      
+      final match = await ImageMatcherService.findBestMatch(bytes, nav.allNodes);
+      if (match != null) {
+        fusion.updateVisual(match.node, match.confidence);
+      }
+    } catch (e) {
+      debugPrint('Error processing camera frame: $e');
+    } finally {
+      if (mounted) _isProcessingImage = false;
+    }
+  }
+
+  /// Continuously re-match position using sensor fusion (magnetic + visual + DR)
   void _updatePosition() {
     if (!mounted) return;
     final sensors = context.read<SensorService>();
     final nav = context.read<NavigationService>();
     final pos = context.read<PositionService>();
+    final fusion = context.read<SensorFusionService>();
 
+    // Update magnetic signal in fusion engine
     pos.updatePosition(
       magX: sensors.magX,
       magY: sensors.magY,
@@ -66,10 +132,30 @@ class _NavigationScreenState extends State<NavigationScreen> {
       nodes: nav.allNodes,
     );
 
-    // If magnetic match finds a node further along our route, auto-advance
-    if (pos.currentNode != null && nav.isNavigating) {
+    // Feed magnetic result to sensor fusion
+    double magConf = 0.0;
+    if (pos.currentConfidence == MatchConfidence.confident) magConf = 0.9;
+    if (pos.currentConfidence == MatchConfidence.probable) magConf = 0.6;
+    fusion.updateMagnetic(pos.currentNode, magConf);
+
+    // Check if lost (no match for >15 seconds)
+    if (fusion.isLost && nav.isNavigating) {
+      final voice = context.read<VoiceService>();
+      voice.speak('Lost orientation. Please look around slowly so I can find your location.');
+    }
+
+    // Check compass heading
+    String? headingWarning = fusion.checkHeading(sensors.compassHeading);
+    if (headingWarning != null && nav.isNavigating) {
+      final voice = context.read<VoiceService>();
+      voice.speak(headingWarning);
+    }
+
+    // Use fused best estimate for route advancement
+    Node? bestNode = fusion.bestEstimateNode ?? pos.currentNode;
+    if (bestNode != null && nav.isNavigating) {
       for (int i = nav.currentStepIndex; i < nav.currentRoute.length; i++) {
-        if (nav.currentRoute[i].toNodeId == pos.currentNode!.id) {
+        if (nav.currentRoute[i].toNodeId == bestNode.id) {
           while (nav.currentStepIndex <= i &&
               nav.currentStepIndex < nav.currentRoute.length) {
             nav.advanceStep();
@@ -176,9 +262,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
         final arrived = nav.hasArrived;
 
         return Scaffold(
+          extendBodyBehindAppBar: true,
           appBar: AppBar(
             title: Text('To: ${widget.destination}'),
-            backgroundColor: const Color(0xFF1E1E2E),
+            backgroundColor: Colors.black54,
+            elevation: 0,
             actions: [
               IconButton(
                 icon: const Icon(Icons.close, size: 30),
@@ -186,18 +274,43 @@ class _NavigationScreenState extends State<NavigationScreen> {
               ),
             ],
           ),
-          body: arrived
-              ? _buildArrivedView()
-              : _buildNavigationView(
-                  instruction,
-                  nextInstruction,
-                  progress,
-                  stepsOnEdge,
-                  totalEdgeSteps,
-                  remainingTotal,
-                  sensors,
-                  nav,
-                ),
+          body: Stack(
+            children: [
+              // 1. Camera live feed in background
+              if (_cameraController != null && _cameraController!.value.isInitialized)
+                SizedBox.expand(
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(
+                      width: _cameraController!.value.previewSize?.height ?? 1,
+                      height: _cameraController!.value.previewSize?.width ?? 1,
+                      child: CameraPreview(_cameraController!),
+                    ),
+                  ),
+                )
+              else
+                Container(color: const Color(0xFF121212)),
+                
+              // 2. Dark translucent overlay to make text readable
+              Container(color: Colors.black54),
+              
+              // 3. UI Content
+              SafeArea(
+                child: arrived
+                    ? _buildArrivedView()
+                    : _buildNavigationView(
+                        instruction,
+                        nextInstruction,
+                        progress,
+                        stepsOnEdge,
+                        totalEdgeSteps,
+                        remainingTotal,
+                        sensors,
+                        nav,
+                      ),
+              ),
+            ],
+          ),
         );
       },
     );

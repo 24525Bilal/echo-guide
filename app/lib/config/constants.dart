@@ -3,7 +3,7 @@
 
 // API
 const String apiBaseUrl =
-    'http://localhost:8000/api'; // Local dev server
+    'http://127.0.0.1:8000/api'; // Tunneled via adb reverse
 
 // Magnetic matching thresholds
 const double thresholdConfident = 1.5;
