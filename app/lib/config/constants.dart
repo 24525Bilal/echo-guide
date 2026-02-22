@@ -2,8 +2,13 @@
 // ignore_for_file: constant_identifier_names
 
 // API
+<<<<<<< HEAD
 const String apiBaseUrl =
     'http://192.168.128.79:8000/api'; // Change to your server IP
+=======
+const String API_BASE_URL =
+    'http://192.168.58.57:8000/api'; // LAN IP for phone access
+>>>>>>> da9f36c4832f186e5008e969c1f39b25a741d19e
 
 // Magnetic matching thresholds
 const double thresholdConfident = 1.5;
