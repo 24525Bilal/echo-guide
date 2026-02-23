@@ -3,7 +3,7 @@
 
 // API
 const String apiBaseUrl =
-    'http://127.0.0.1:8000/api'; // Tunneled via adb reverse
+    'http://192.168.58.57:8000/api'; // Reachable via Phone Hotspot
 
 // Magnetic matching thresholds
 const double thresholdConfident = 1.5;

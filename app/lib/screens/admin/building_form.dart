@@ -52,7 +52,13 @@ class _BuildingFormScreenState extends State<BuildingFormScreen> {
           Navigator.pop(context, id);
         }
       } else {
-        // TODO: Implement update in ApiService if needed
+        await api.updateBuilding(widget.building!.id, data);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Building updated successfully')),
+          );
+          Navigator.pop(context, true);
+        }
       }
     } catch (e) {
       if (mounted) {

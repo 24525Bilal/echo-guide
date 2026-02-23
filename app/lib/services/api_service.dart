@@ -53,6 +53,18 @@ class ApiService {
     throw Exception('Failed to create building');
   }
 
+  /// Update an existing building (admin)
+  Future<void> updateBuilding(int id, Map<String, dynamic> data) async {
+    final response = await http.patch(
+      Uri.parse('$apiBaseUrl/buildings/$id/'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(data),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update building: ${response.body}');
+    }
+  }
+
   /// Upload nodes and edges for a floor (admin)
   Future<void> uploadFloorData(
       int buildingId, Map<String, dynamic> floorData) async {
@@ -140,6 +152,30 @@ class ApiService {
     // Handle single object creation if DRF doesn't handle list automaticaly without many=True
     // But usually we can iterate or the backend handles it.
     throw Exception('Failed to upload nodes');
+  }
+
+  /// Update an existing floor (admin)
+  Future<void> updateFloor(int buildingId, int floorId, int floorNumber, String floorName,
+      Uint8List? imageBytes, String? imageName) async {
+    var request = http.MultipartRequest(
+      'PATCH',
+      Uri.parse('$apiBaseUrl/buildings/$buildingId/floors/$floorId/'),
+    );
+    request.fields['floor_number'] = floorNumber.toString();
+    request.fields['floor_name'] = floorName;
+    if (imageBytes != null) {
+      request.files.add(http.MultipartFile.fromBytes(
+        'floor_plan_image',
+        imageBytes,
+        filename: imageName ?? 'floor_plan.jpg',
+      ));
+    }
+
+    var response = await request.send();
+    if (response.statusCode != 200) {
+      final respStr = await response.stream.bytesToString();
+      throw Exception('Failed to update floor: $respStr');
+    }
   }
 
   /// Batch update existing nodes (e.g. magnetic data)

@@ -3,10 +3,13 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:typed_data';
 import '../../services/api_service.dart';
 
+import '../../models/building.dart';
+
 class FloorFormScreen extends StatefulWidget {
   final int buildingId;
+  final Floor? floor;
 
-  const FloorFormScreen({super.key, required this.buildingId});
+  const FloorFormScreen({super.key, required this.buildingId, this.floor});
 
   @override
   State<FloorFormScreen> createState() => _FloorFormScreenState();
@@ -19,6 +22,20 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
   Uint8List? _imageBytes;
   String? _imageName;
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.floor != null) {
+      _nameController.text = widget.floor!.floorName;
+      _numberController.text = widget.floor!.floorNumber.toString();
+      // If we had the image bytes locally we could show them, 
+      // but for now we'll just show the name if an image exists on server
+      if (widget.floor!.floorPlanUrl != null) {
+        _imageName = 'Existing image on server';
+      }
+    }
+  }
 
   Future<void> _pickImage() async {
     try {
@@ -46,21 +63,37 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
     setState(() => _isLoading = true);
     try {
       final api = ApiService();
-      final floorId = await api.uploadFloorPlanBytes(
-        widget.buildingId,
-        int.parse(_numberController.text),
-        _nameController.text,
-        _imageBytes,
-        _imageName,
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content:
-                  Text('Floor created successfully (ID: $floorId)')),
+      if (widget.floor == null) {
+        final floorId = await api.uploadFloorPlanBytes(
+          widget.buildingId,
+          int.parse(_numberController.text),
+          _nameController.text,
+          _imageBytes,
+          _imageName,
         );
-        Navigator.pop(context, true);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Floor created successfully (ID: $floorId)')),
+          );
+          Navigator.pop(context, true);
+        }
+      } else {
+        await api.updateFloor(
+          widget.buildingId,
+          widget.floor!.id,
+          int.parse(_numberController.text),
+          _nameController.text,
+          _imageBytes,
+          _imageName,
+        );
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Floor updated successfully')),
+          );
+          Navigator.pop(context, true);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -79,7 +112,7 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Add Floor'),
+        title: Text(widget.floor == null ? 'Add Floor' : 'Edit Floor'),
         backgroundColor: const Color(0xFF1E1E2E),
       ),
       body: SingleChildScrollView(
@@ -202,7 +235,7 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.save),
-                label: Text(_isLoading ? 'Creating...' : 'Create Floor',
+                label: Text(_isLoading ? (widget.floor == null ? 'Creating...' : 'Updating...') : (widget.floor == null ? 'Create Floor' : 'Update Floor'),
                     style: const TextStyle(fontSize: 18)),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),

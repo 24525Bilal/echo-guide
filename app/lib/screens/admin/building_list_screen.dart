@@ -15,8 +15,10 @@ class BuildingListScreen extends StatefulWidget {
 
 class _BuildingListScreenState extends State<BuildingListScreen> {
   List<Building> _buildings = [];
+  List<Building> _filteredBuildings = [];
   bool _isLoading = true;
   String? _error;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -31,12 +33,27 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
     });
     try {
       _buildings = await ApiService().getBuildings();
+      _filterBuildings(_searchController.text);
     } catch (e) {
       _error = e.toString();
     }
     if (mounted) {
       setState(() => _isLoading = false);
     }
+  }
+
+  void _filterBuildings(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredBuildings = _buildings;
+      } else {
+        _filteredBuildings = _buildings
+            .where((b) =>
+                b.name.toLowerCase().contains(query.toLowerCase()) ||
+                b.address.toLowerCase().contains(query.toLowerCase()))
+            .toList();
+      }
+    });
   }
 
   @override
@@ -60,7 +77,44 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
           )
         ],
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          _buildSearchBar(),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      color: const Color(0xFF1E1E2E),
+      child: TextField(
+        controller: _searchController,
+        onChanged: _filterBuildings,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          hintText: 'Search buildings...',
+          hintStyle: const TextStyle(color: Colors.grey),
+          prefixIcon: const Icon(Icons.search, color: Color(0xFF4FC3F7)),
+          filled: true,
+          fillColor: Colors.black26,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, color: Colors.grey),
+                  onPressed: () {
+                    _searchController.clear();
+                    _filterBuildings('');
+                  },
+                )
+              : null,
+        ),
+      ),
     );
   }
 
@@ -98,12 +152,26 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
       );
     }
 
+    if (_filteredBuildings.isEmpty && _searchController.text.isNotEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.search_off, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('No results for "${_searchController.text}"',
+                style: const TextStyle(color: Colors.grey)),
+          ],
+        ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: _loadBuildings,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _buildings.length,
-        itemBuilder: (context, index) => _buildBuildingCard(_buildings[index]),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _filteredBuildings.length,
+        itemBuilder: (context, index) => _buildBuildingCard(_filteredBuildings[index]),
       ),
     );
   }
@@ -115,8 +183,28 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ExpansionTile(
         leading: const Icon(Icons.business, color: Color(0xFF4FC3F7), size: 32),
-        title: Text(building.name,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(building.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.edit, size: 18, color: Colors.grey),
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => BuildingFormScreen(building: building),
+                  ),
+                );
+                if (result == true) {
+                  _loadBuildings();
+                }
+              },
+            ),
+          ],
+        ),
         subtitle:
             Text('${building.address} • ${building.floors.length} floors'),
         onExpansionChanged: (expanded) async {
@@ -195,6 +283,21 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
               }
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.edit_note, color: Colors.blueAccent),
+            title: const Text('Edit Building Details', style: TextStyle(color: Colors.blueAccent)),
+            onTap: () async {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BuildingFormScreen(building: building),
+                ),
+              );
+              if (result == true) {
+                _loadBuildings();
+              }
+            },
+          ),
         ],
       ),
     );
@@ -211,20 +314,39 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
       title: Text(floor.floorName),
       subtitle: Text(
           'Floor ${floor.floorNumber} • ${floor.nodes.length} nodes registered'),
-      trailing: IconButton(
-        icon: const Icon(Icons.edit_location_alt, color: Color(0xFF4FC3F7)),
-        onPressed: () async {
-          // Navigate to Map Editor for this floor
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => MapEditorScreen(building: building, floor: floor),
-            ),
-          );
-          if (result == true) {
-            _refreshBuilding(building.id);
-          }
-        },
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.settings, size: 20, color: Colors.grey),
+            onPressed: () async {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FloorFormScreen(buildingId: building.id, floor: floor),
+                ),
+              );
+              if (result == true) {
+                _refreshBuilding(building.id);
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.edit_location_alt, color: Color(0xFF4FC3F7)),
+            onPressed: () async {
+              // Navigate to Map Editor for this floor
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MapEditorScreen(building: building, floor: floor),
+                ),
+              );
+              if (result == true) {
+                _refreshBuilding(building.id);
+              }
+            },
+          ),
+        ],
       ),
       children: [
         if (floor.nodes.isEmpty)
