@@ -249,6 +249,64 @@ class _NavigationScreenState extends State<NavigationScreen> {
     Navigator.pop(context);
   }
 
+  void _startListening() async {
+    final voice = context.read<VoiceService>();
+    await voice.startListening(onResult: (text) {
+      _handleVoiceCommand(text);
+    });
+  }
+
+  void _handleVoiceCommand(String command) async {
+    final cmd = command.toLowerCase();
+    final nav = context.read<NavigationService>();
+    final voice = context.read<VoiceService>();
+
+    if (cmd.contains('stop') || cmd.contains('cancel') || cmd.contains('exit')) {
+      final shouldPop = await _showExitConfirmation();
+      if (shouldPop && mounted) {
+        _cancelNavigation();
+      }
+    } else if (cmd.contains('repeat') || cmd.contains('instruction')) {
+      _speakCurrentInstruction();
+    } else if (cmd.contains('where am i') || cmd.contains('location') || cmd.contains('status')) {
+      _speakWhereAmI();
+    } else if (cmd.contains('yes') || cmd.contains('yeah') || cmd.contains('sure')) {
+      // Could be response to exit confirmation, but showDialog handles its own state
+      // This is a simple fallback
+    } else if (cmd.contains('no') || cmd.contains('not now')) {
+      // Fallback
+    }
+  }
+
+  Future<bool> _showExitConfirmation() async {
+    final voice = context.read<VoiceService>();
+    await voice.speak('Do you really want to exit navigation? Tap yes or no on the screen, or say yes or no.');
+    
+    if (!mounted) return true;
+    
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E2E),
+        title: const Text('Exit Navigation?'),
+        content: const Text('Do you really want to stop navigation and exit?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('NO', style: TextStyle(color: Colors.grey, fontSize: 18)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('YES, EXIT', style: TextStyle(color: Colors.white, fontSize: 18)),
+          ),
+        ],
+      ),
+    );
+    
+    return result ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer2<NavigationService, SensorService>(
@@ -261,20 +319,43 @@ class _NavigationScreenState extends State<NavigationScreen> {
         final remainingTotal = nav.getRemainingSteps();
         final arrived = nav.hasArrived;
 
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: AppBar(
-            title: Text('To: ${widget.destination}'),
-            backgroundColor: Colors.black54,
-            elevation: 0,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.close, size: 30),
-                onPressed: _cancelNavigation,
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (bool didPop, dynamic result) async {
+            if (didPop) return;
+            final shouldPop = await _showExitConfirmation();
+            if (shouldPop && mounted) {
+              _cancelNavigation();
+            }
+          },
+          child: Scaffold(
+            extendBodyBehindAppBar: true,
+            appBar: AppBar(
+              title: Text('To: ${widget.destination}'),
+              backgroundColor: Colors.black54,
+              elevation: 0,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () async {
+                  final shouldPop = await _showExitConfirmation();
+                  if (shouldPop && mounted) {
+                    _cancelNavigation();
+                  }
+                },
               ),
-            ],
-          ),
-          body: Stack(
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.close, size: 30),
+                  onPressed: () async {
+                    final shouldPop = await _showExitConfirmation();
+                    if (shouldPop && mounted) {
+                      _cancelNavigation();
+                    }
+                  },
+                ),
+              ],
+            ),
+            body: Stack(
             children: [
               // 1. Camera live feed in background
               if (_cameraController != null && _cameraController!.value.isInitialized)
@@ -296,20 +377,25 @@ class _NavigationScreenState extends State<NavigationScreen> {
               
               // 3. UI Content
               SafeArea(
-                child: arrived
-                    ? _buildArrivedView()
-                    : _buildNavigationView(
-                        instruction,
-                        nextInstruction,
-                        progress,
-                        stepsOnEdge,
-                        totalEdgeSteps,
-                        remainingTotal,
-                        sensors,
-                        nav,
-                      ),
+                child: GestureDetector(
+                  onTap: _startListening,
+                  behavior: HitTestBehavior.opaque,
+                  child: arrived
+                      ? _buildArrivedView()
+                      : _buildNavigationView(
+                          instruction,
+                          nextInstruction,
+                          progress,
+                          stepsOnEdge,
+                          totalEdgeSteps,
+                          remainingTotal,
+                          sensors,
+                          nav,
+                        ),
+                ),
               ),
             ],
+          ),
           ),
         );
       },

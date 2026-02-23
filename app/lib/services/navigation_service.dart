@@ -178,9 +178,17 @@ class NavigationService extends ChangeNotifier {
         break;
     }
 
-    String result = '$dirText for ${edge.distanceSteps} steps';
+    String result;
+    if (dirText == 'Walk straight') {
+      result = 'Continue straight for ${edge.distanceSteps} steps';
+    } else {
+      result = '$dirText, then walk for ${edge.distanceSteps} steps';
+    }
+
     if (toNode != null && toNode.nodeType != 'junction') {
-      result += '. You will reach ${toNode.name}';
+      result += '. You will arrive at the ${toNode.name}';
+    } else if (toNode != null && toNode.nodeType == 'junction') {
+      result += ' to reach the intersection';
     }
     return result;
   }

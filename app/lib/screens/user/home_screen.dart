@@ -75,8 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
     sensors.startSensors();
 
     // Speak welcome IMMEDIATELY — don't wait for network
-    await voice.speak(
-        'Welcome to Echo Guide. Where would you like to go? Tap the screen and speak your destination.');
+    // Speak welcome
+    await voice.speak('Welcome to Echo Guide. Tap the screen to speak.');
 
     // Load buildings in the background
     try {
@@ -109,6 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _appState = _AppState.awaitingDestination;
             _statusText = 'Where would you like to go?';
           });
+          await voice.speak('I have loaded the map for ${_selectedBuilding!.name}. Which area would you like to go to? Tap the screen to speak.');
         }
       } catch (e, stack) {
         debugPrint('Could not auto-load building: $e\n$stack');
@@ -119,7 +120,10 @@ class _HomeScreenState extends State<HomeScreen> {
           _appState = _AppState.awaitingBuilding;
           _statusText = 'Say a building name';
         });
+        await voice.speak('Which building would you like to visit? Tap the screen and speak the name of the building.');
       }
+    } else {
+      await voice.speak('No buildings are available right now. Please check your connection.');
     }
   }
 
@@ -150,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _statusText = 'Where would you like to go?';
       });
       await voice.speak(
-          'Map loaded for ${summary.name}. Where would you like to go? Tap the screen and speak your destination.');
+          'Map loaded for ${summary.name}. Which area or room would you like to go to? Tap and speak.');
     } catch (e) {
       setState(() {
         _isLoadingMap = false;
@@ -179,19 +183,21 @@ class _HomeScreenState extends State<HomeScreen> {
     // ── BUILDING SELECTION STATE ──
     if (_appState == _AppState.awaitingBuilding) {
       Building? match;
+      
+      // Smart fuzzy matching for building names
       for (var b in _buildings) {
-        if (b.name.toLowerCase().contains(cmd) ||
-            cmd.contains(b.name.toLowerCase())) {
+        String bName = b.name.toLowerCase();
+        if (cmd.contains(bName) || bName.contains(cmd)) {
           match = b;
           break;
         }
       }
+      
       if (match != null) {
         await _selectBuilding(match);
       } else {
-        String names = _buildings.map((b) => b.name).join(', ');
         await voice.speak(
-            'Building not found. Available: $names. Try again.');
+            'I couldn\'t find that building. Please say the name again, or say "List buildings".');
         setState(() => _statusText = 'Building not found');
       }
       return;
@@ -262,10 +268,11 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // "change building" / "switch building"
+    // "change building" / "switch building" / "list buildings"
     if (cmd.contains('change building') ||
         cmd.contains('switch building') ||
-        cmd.contains('different building')) {
+        cmd.contains('different building') ||
+        cmd.contains('list buildings')) {
       nav.stopNavigation();
       setState(() {
         _selectedBuilding = null;
@@ -273,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _statusText = 'Say a building name';
       });
       String names = _buildings.map((b) => b.name).join(', ');
-      await voice.speak('Available buildings: $names. Say a building name.');
+      await voice.speak('The available buildings are: $names. Which one would you like to go to?');
       return;
     }
 
