@@ -235,7 +235,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                               onChanged: (_) => setState(() => selected = null),
                               textInputAction: TextInputAction.search,
                               onSubmitted: (_) {
-                                if (results.length == 1) {
+                                if (query.isNotEmpty && results.length == 1) {
                                   showFloor(results.first.$1, results.first.$2);
                                 }
                               },
@@ -288,11 +288,17 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                                   child: Text('Tap a pin or pinch to zoom.')),
                           ],
                           const SizedBox(height: 20),
-                          Text(
-                              query.isEmpty
-                                  ? 'On this floor'
-                                  : 'Search results',
-                              style: Theme.of(context).textTheme.titleLarge),
+                          Semantics(
+                              header: true,
+                              liveRegion: query.isNotEmpty,
+                              child: Text(
+                                  query.isEmpty
+                                      ? 'On this floor'
+                                      : results.length == 1
+                                          ? '1 result'
+                                          : '${results.length} results',
+                                  style:
+                                      Theme.of(context).textTheme.titleLarge)),
                           if (results.isEmpty)
                             const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 20),
