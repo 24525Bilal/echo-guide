@@ -36,24 +36,34 @@ class EchoGuideApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF121212),
+          scaffoldBackgroundColor: const Color(0xff0d1b23),
           colorScheme: const ColorScheme.dark(
-            primary: Color(0xFF4FC3F7),
+            primary: Color(0xff88f3ce),
             secondary: Color(0xFF81C784),
-            surface: Color(0xFF1E1E2E),
+            surface: Color(0xff192b35),
             error: Color(0xFFFF5252),
           ),
           textTheme: const TextTheme(
-            headlineLarge: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-            headlineMedium: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
+            headlineLarge: TextStyle(
+                fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+            headlineMedium: TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
             bodyLarge: TextStyle(fontSize: 18, color: Colors.white),
-            labelLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            labelLarge: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
           ),
+          filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(64, 56),
+                  textStyle: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold))),
           elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 60),
-              textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              textStyle:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
           ),
         ),

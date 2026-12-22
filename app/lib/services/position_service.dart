@@ -26,10 +26,20 @@ class PositionService extends ChangeNotifier {
       double magX, double magY, double magZ, List<Node> nodes) {
     double liveMagnitude = sqrt(magX * magX + magY * magY + magZ * magZ);
 
+    if (!liveMagnitude.isFinite || liveMagnitude == 0) {
+      return MatchResult(
+          node: null,
+          confidence: MatchConfidence.none,
+          distance: double.infinity);
+    }
     List<_Neighbor> neighbors = [];
 
     for (final node in nodes) {
-      if (!node.hasMagneticData) continue;
+      if (!node.hasMagneticData ||
+          !node.magMagnitude!.isFinite ||
+          node.magMagnitude! <= 0) {
+        continue;
+      }
       double distance = (liveMagnitude - node.magMagnitude!).abs();
       neighbors.add(_Neighbor(node: node, distance: distance));
     }
@@ -44,6 +54,13 @@ class PositionService extends ChangeNotifier {
 
     // Get the absolute best for confidence reporting
     final best = neighbors.first;
+    // Avoid inventing a location when two fingerprints are nearly tied.
+    if (neighbors.length > 1 && neighbors[1].distance - best.distance < 0.5) {
+      return MatchResult(
+          node: null,
+          confidence: MatchConfidence.none,
+          distance: best.distance);
+    }
 
     // Adaptive confidence threshold using node's std_dev
     double confidentThreshold = best.node.magStdDev != null

@@ -30,7 +30,7 @@ class Edge {
       distanceSteps: json['distance_steps'],
       direction: json['direction'],
       instruction: json['instruction'],
-      isAccessible: json['is_accessible'] ?? true,
+      isAccessible: json['is_accessible'] == true,
     );
   }
 

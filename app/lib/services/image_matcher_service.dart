@@ -41,10 +41,12 @@ class ImageMatcherService {
         // Edge detection (simple Sobel-like gradient)
         final px1 = resized.getPixel(x + 1, y);
         final py1 = resized.getPixel(x, y + 1);
-        final lumaX1 =
-            0.299 * px1.r.toDouble() + 0.587 * px1.g.toDouble() + 0.114 * px1.b.toDouble();
-        final lumaY1 =
-            0.299 * py1.r.toDouble() + 0.587 * py1.g.toDouble() + 0.114 * py1.b.toDouble();
+        final lumaX1 = 0.299 * px1.r.toDouble() +
+            0.587 * px1.g.toDouble() +
+            0.114 * px1.b.toDouble();
+        final lumaY1 = 0.299 * py1.r.toDouble() +
+            0.587 * py1.g.toDouble() +
+            0.114 * py1.b.toDouble();
         if (sqrt(pow(lumaX1 - luma, 2) + pow(lumaY1 - luma, 2)) > 20) {
           edgePixels++;
         }
@@ -92,18 +94,24 @@ class ImageMatcherService {
 
     Node? bestNode;
     double bestScore = -1;
+    double runnerUp = -1;
 
     for (final node in nodes) {
       if (node.featureDescriptors.isEmpty) continue;
 
       final score = cosineSimilarity(liveFeatures, node.featureDescriptors);
       if (score > bestScore) {
+        runnerUp = bestScore;
         bestScore = score;
         bestNode = node;
+      } else if (score > runnerUp) {
+        runnerUp = score;
       }
     }
 
-    if (bestNode != null && bestScore >= minScore) {
+    if (bestNode != null &&
+        bestScore >= minScore &&
+        bestScore - runnerUp >= 0.03) {
       return VisualMatch(node: bestNode, confidence: bestScore);
     }
     return null;
