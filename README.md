@@ -1,99 +1,42 @@
-# 🧭 Echo Guide
+# Echo Guide
 
-### Voice-Guided Indoor Navigation for Visually Impaired
+Echo Guide is an experimental indoor navigation app for blind and low-vision people. It combines a building map with spoken directions, step counting, magnetic measurements and visual matching. Contributors can edit maps in Flutter and share them through a Django API.
 
-Echo Guide is a mobile app that helps visually impaired users navigate inside buildings (malls, hospitals, colleges, stations) independently using **voice guidance only** — no special hardware needed.
+**Pre-alpha.** Position estimates can be wrong. Step counts can finish a route before you reach the destination. Obstacle detection and independent arrival verification are not available. Use the seated demo for evaluation. Do not rely on Echo Guide for independent travel.
 
----
+## Try a route in five minutes
 
-## How It Works
+With Flutter 3.50.3 and an Android emulator or connected device, run these commands from a checkout of this branch.
 
-| Technology | Purpose |
-|---|---|
-| 🧲 **Magnetic Fingerprinting** | Every spot in a building has a unique magnetic signature — the phone's magnetometer reads it to know which zone you're in |
-| 🦶 **Step Counting + Compass** | Accelerometer counts steps, compass tracks direction — continuous position tracking |
-| 📷 **Camera AI** | OCR reads store signboards to confirm arrival, object detection warns about obstacles |
-| 🔊 **Voice Interface** | Entire app controlled by voice — user never touches the screen |
-
----
-
-## Project Structure
-
-```
-echo-guide/
-├── docs/               📄 Project documentation (7 documents)
-├── app/                📱 Flutter app (User + Admin modes)
-│   └── lib/
-│       ├── models/         Data models (Building, Node, Edge)
-│       ├── services/       Core logic (sensors, navigation, AI)
-│       ├── screens/        UI screens (user/ and admin/)
-│       └── widgets/        Reusable UI components
-├── backend/            🖥️ Django REST API
-│   ├── buildings/          Map data API
-│   └── accounts/           Authentication
-└── README.md           This file
-```
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Mobile App | Flutter (Dart) |
-| AI / ML | TensorFlow Lite, Google ML Kit, YOLOv8-nano |
-| Backend | Django + Django REST Framework |
-| Database | PostgreSQL (server) / SQLite (on-device) |
-| Auth | JWT (Simple JWT) |
-
----
-
-## Setup
-
-### Flutter App
-```bash
+```sh
 cd app
 flutter pub get
 flutter run
 ```
 
-### Django Backend
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate        # Windows
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver 0.0.0.0:8000
-```
+Choose **Try offline demo**. The bundled two-floor map comes from the Django sample building. No account, server, camera or sensor readings are needed for the simulation.
 
----
+1. Select **Simulate one step** to reduce the remaining distance from 25 steps to 24.
+2. Select **Simulate waypoint** to reach Ground Lobby. The next instruction turns left toward Reception.
+3. Select **Simulate waypoint** again to finish, then **Restart demo** to return to Main Entrance.
 
-## Team
+Without a device, run `flutter test` from `app/` to exercise the same flow.
 
-| Role | Focus |
-|---|---|
-| **Person A** | Flutter UI + Voice + Sensors |
-| **Person B** | Navigation Engine + AI + Admin Tool |
-| **Person C** | Django Backend + Building Mapping |
+## Explore the project
 
----
+| Area | Start here |
+| --- | --- |
+| Route planning and progress | [Navigation service](app/lib/services/navigation_service.dart) and [tests](app/test/navigation_service_test.dart) |
+| Offline simulation | [Demo screen](app/lib/screens/demo_screen.dart) and [sample map](app/assets/demo.json) |
+| Voice commands and estimated position | [User screens](app/lib/screens/user) and [services](app/lib/services) |
+| Map editing and recording | [Admin screens](app/lib/screens/admin) |
+| Building API and migrations | [Django buildings app](backend/buildings) |
+| Run the API and understand map data | [Development guide](docs/development.md) |
 
-## Documentation
+**User Mode** uses experimental positioning and speech. **Admin Mode** includes map editing and fingerprint recording. Both use a configured backend. The sample building illustrates the map format. Its synthetic data cannot locate you in a real building.
 
-See the `docs/` folder for detailed guides:
-1. [Product Requirements](docs/01_PRD.md)
-2. [App Flow](docs/02_APP_FLOW.md)
-3. [Tech Stack](docs/03_TECH_STACK.md)
-4. [Frontend Guidelines](docs/04_FRONTEND_GUIDELINES.md)
-5. [Backend Schema](docs/05_BACKEND_SCHEMA.md)
-6. [AI Implementation](docs/06_AI_IMPLEMENTATION.md)
-7. [Git & Team Guide](docs/07_GIT_AND_TEAM_GUIDE.md)
+## Contribute
 
----
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](ROADMAP.md). We welcome accessibility feedback, test cases and documentation improvements alongside code. Read the [community guidelines](CODE_OF_CONDUCT.md) and [reporting policy](SECURITY.md) before sharing recordings or location details.
 
-This project was built for Innovate 2.0 2026.
-
-## License
-
-Echo Guide is licensed under the [MIT License](LICENSE).
+Echo Guide began at Innovate 2.0 2026. The project is distributed under the [MIT License](LICENSE).
