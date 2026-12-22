@@ -89,7 +89,8 @@ class ApiService {
         .get(Uri.parse('$apiBaseUrl/floors/$floorId/directory/'))
         .timeout(const Duration(seconds: 10));
     if (result.statusCode != 200) throw Exception('Floor unavailable');
-    return DirectoryFloor.fromJson(jsonDecode(utf8.decode(result.bodyBytes)));
+    return DirectoryFloor.fromJson(jsonDecode(utf8.decode(result.bodyBytes)),
+        supportsPaths: result.headers['x-echo-path-format'] == '1');
   }
 
   Future<void> saveDirectory(
@@ -100,6 +101,7 @@ class ApiService {
             body: jsonEncode({
               'floor_plan_image': floor.image,
               'directory_places': places,
+              'path_format': 1,
               'directory_listed': listed
             }))
         .timeout(const Duration(seconds: 15));
@@ -198,8 +200,8 @@ class ApiService {
     );
     request.fields['floor_number'] = floorNumber.toString();
     request.fields['floor_name'] = floorName;
-    request.files.add(
-        await http.MultipartFile.fromPath('floor_plan_image', imagePath));
+    request.files
+        .add(await http.MultipartFile.fromPath('floor_plan_image', imagePath));
 
     var response = await _client.send(request);
     if (response.statusCode == 201) {
@@ -257,7 +259,8 @@ class ApiService {
       body: json.encode(nodes),
     );
     if (response.statusCode == 201) {
-      return List<Map<String, dynamic>>.from(json.decode(utf8.decode(response.bodyBytes)));
+      return List<Map<String, dynamic>>.from(
+          json.decode(utf8.decode(response.bodyBytes)));
     }
     // Handle single object creation if DRF doesn't handle list automaticaly without many=True
     // But usually we can iterate or the backend handles it.

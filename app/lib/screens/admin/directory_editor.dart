@@ -197,7 +197,7 @@ class _PinDialogState extends State<_PinDialog> {
                     : () => Navigator.pop(
                         context,
                         Place(name.trim(), widget.point.dx, widget.point.dy,
-                            keywords.trim())),
+                            keywords.trim(), widget.existing?.path)),
                 child: const Text('Done')),
           ]);
 }
