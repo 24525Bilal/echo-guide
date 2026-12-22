@@ -1,6 +1,6 @@
 # Development guide
 
-You'll need Python 3.13 for the API and Flutter 3.50.3 for the app. If you're only trying the [offline demo](../README.md#try-the-demo), you can skip the server setup.
+You'll need Python 3.13 for the API and Flutter 3.50.3 for the app. If you're only trying the [offline demo](../README.md#try-it-on-android), you can skip the server setup.
 
 ## Local backend
 
@@ -24,6 +24,18 @@ The development database is SQLite. The seed command adds **Tech College - Main 
 
 Open [the building list](http://127.0.0.1:8000/api/buildings/) and use the ID from the response in `/api/buildings/<id>/map/`. Use only fictional data for development. Keep the development server local.
 
+## Mapper accounts and upgrades
+
+**Back up your database and media before migrating an existing installation.** Migration 0005 unlists previously shared floors, keeps the image files and pins, and leaves old buildings without an owner. Their voice maps also start unpublished. A fresh seed installation publishes the fictional college route. Re-running the seed command leaves an existing college unchanged.
+
+1. Register through **Building mapper** in the app. New buildings belong to the account that creates them.
+2. To assign a legacy building, run `python manage.py createsuperuser`, open the [Django admin](http://127.0.0.1:8000/admin/) and set the building's owner to the verified mapper. A matching building name alone is insufficient to establish ownership.
+3. Reopen the mapper and [review each floor before listing it](mapping.md). Upgrade the app and API together. The first preview cannot sign in.
+
+The app holds its access token in memory for up to an hour and drops it when you leave the mapper. In development, restarting Django also ends sessions unless you set a private `DJANGO_SECRET_KEY`. Use HTTPS for remote sign-in. Only the emulator host and loopback addresses support local HTTP sign-in.
+
+The local server supports open registration. Accounts identify the creator of a record and do not verify a venue's identity. Keep the server local while testing. Before a public deployment, restrict registration, review uploads, configure `DJANGO_DEBUG=0`, a persistent private `DJANGO_SECRET_KEY` and comma-separated `DJANGO_ALLOWED_HOSTS`. Never serve the media directory directly. Plan downloads go through Django's publication and ownership checks.
+
 ## Connect Flutter
 
 In another terminal run `flutter run` from `app/`. The default Android emulator endpoint is `http://10.0.2.2:8000/api`. For a USB-connected Android device with USB debugging enabled and Android platform tools installed, use
@@ -38,6 +50,8 @@ Include the final `/api` without a trailing slash. Restart the app after changin
 ## Visitor maps
 
 Run migrations before opening the directory editor. The editor reads and replaces a floor's pins at `/api/floors/<id>/directory/`. Each pin uses fractions of the image width and height measured from the top left. Send the current `floor_plan_image` path when saving. A 409 means the plan is missing or changed. Reload before placing pins again.
+
+The picker requests `/api/buildings/?directory=1`. A QR code contains `echo-guide:building:` followed by the building's ten hexadecimal characters. The app sends the code as a lookup on its configured server. It does not open arbitrary QR links.
 
 The visitor view reads listed floors from `/api/buildings/<id>/directory/`. The [directory tests](../app/test/directory_test.dart) use fictional buildings. The Django tests upload a temporary plan and check listing, invalid coordinates and image replacement.
 

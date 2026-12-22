@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'user/home_screen.dart';
-import 'admin/admin_home_screen.dart';
+import 'admin/mapper_gate.dart';
 import 'demo_screen.dart';
 
 import 'directory_screen.dart';
@@ -44,7 +44,7 @@ class ModeSelectionScreen extends StatelessWidget {
                                 IconButton(
                                     tooltip: 'Building mapper',
                                     onPressed: () =>
-                                        open(const AdminHomeScreen()),
+                                        open(const MapperGate()),
                                     icon:
                                         const Icon(Icons.domain_add_outlined)),
                               ]),

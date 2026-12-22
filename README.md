@@ -30,7 +30,7 @@ Try **Room 301** with **Step-free route** turned on. The sample building has sta
   <img src="docs/media/cardiology.png" width="29%" alt="Cardiology highlighted on the first floor after a search for heart">
 </p>
 
-[Watch the Android walkthrough](https://github.com/24525Bilal/echo-guide/releases/download/v0.1.0-alpha.1/echo-guide-demo.mp4) · [Android pre-release](https://github.com/24525Bilal/echo-guide/releases/tag/v0.1.0-alpha.1)
+[Watch the Android walkthrough](https://github.com/24525Bilal/echo-guide/releases/download/v0.1.0-alpha.1/echo-guide-demo.mp4) · [Android previews](https://github.com/24525Bilal/echo-guide/releases)
 
 If you don't have a device handy, `flutter test test/demo_screen_test.dart` runs the same trip from the start screen.
 
@@ -38,7 +38,9 @@ If you don't have a device handy, `flutter test test/demo_screen_test.dart` runs
 
 The demo and live navigation share the [routing code](app/lib/services/navigation_service.dart). The demo supplies the steps and location matches, so you can reproduce a missed turn without walking the route.
 
-To edit a building, [run the Django API](docs/development.md) and tap the [Building mapper](docs/mapping.md) icon at the top right. A visitor pin shows where a place is. Spoken directions require a separately mapped route. **Voice navigation** loads the map and listens for a destination. The sample map is fictional and won't tell you where you are in a real building.
+For a listed building, tap **Choose a building** and select its name or **Scan or enter a code**. You can type the code below the QR image without using a camera. No visitor account is needed.
+
+To edit a building, [run the Django API](docs/development.md) and tap the [Building mapper](docs/mapping.md) icon at the top right. Sign in or create an account. If you have existing maps, read the [upgrade instructions](docs/development.md#mapper-accounts-and-upgrades) before migrating. A visitor pin shows where a place is. Spoken directions require a separately mapped route. **Voice navigation** loads the map and listens for a destination. The sample map is fictional and won't tell you where you are in a real building.
 
 Read [Contributing](CONTRIBUTING.md) for tests and bug reports. The [project board](https://github.com/users/24525Bilal/projects/2) tracks the [prototype milestone](https://github.com/24525Bilal/echo-guide/milestone/1). Use [Discussions](https://github.com/24525Bilal/echo-guide/discussions) for design questions and [the pilot guide](docs/pilot.md) to plan supervised evaluations.
 

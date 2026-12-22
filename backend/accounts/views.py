@@ -1,11 +1,27 @@
 from rest_framework import generics, status
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from .serializers import RegisterSerializer, UserSerializer
 
 
+class AccountThrottle(AnonRateThrottle):
+    scope = "mapper_accounts"
+    rate = "20/min"
+
+
+class LoginView(TokenObtainPairView):
+    throttle_classes = [AccountThrottle]
+
+
+class RefreshView(TokenRefreshView):
+    throttle_classes = [AccountThrottle]
+
+
 class RegisterView(generics.CreateAPIView):
-    """Register a new admin/volunteer user"""
+    """Create a mapper without granting access to any existing building."""
+    throttle_classes = [AccountThrottle]
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
 

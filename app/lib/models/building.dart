@@ -7,6 +7,8 @@ class Building {
   final int id;
   final String name;
   final String address;
+  final String? visitorCode;
+  final bool voicePublished;
   final double? latitude;
   final double? longitude;
   final List<Floor> floors;
@@ -15,6 +17,8 @@ class Building {
     required this.id,
     required this.name,
     this.address = '',
+    this.visitorCode,
+    this.voicePublished = false,
     this.latitude,
     this.longitude,
     this.floors = const [],
@@ -25,6 +29,8 @@ class Building {
       id: json['id'],
       name: json['name'],
       address: json['address'] ?? '',
+      visitorCode: json['visitor_code'],
+      voicePublished: json['voice_published'] ?? false,
       latitude: json['latitude']?.toDouble(),
       longitude: json['longitude']?.toDouble(),
       floors:

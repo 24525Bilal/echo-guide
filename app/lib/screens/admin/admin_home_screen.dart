@@ -11,6 +11,12 @@ class AdminHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Building mapper'),
+        actions: [
+          IconButton(
+              tooltip: 'Sign out',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.logout))
+        ],
         backgroundColor: const Color(0xfff6f8f7),
       ),
       body: SingleChildScrollView(

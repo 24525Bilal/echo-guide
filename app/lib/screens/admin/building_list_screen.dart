@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/building.dart';
 import '../../services/api_service.dart';
+import '../building_code.dart';
 import 'building_form.dart';
 import 'directory_editor.dart';
 import 'floor_form.dart';
@@ -33,7 +34,7 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
       _error = null;
     });
     try {
-      _buildings = await ApiService().getBuildings();
+      _buildings = await ApiService.owner.getBuildings();
       if (mounted) _filterBuildings(_searchController.text);
     } catch (e) {
       _error = e.toString();
@@ -65,8 +66,11 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
         backgroundColor: const Color(0xfff6f8f7),
         actions: [
           IconButton(
-              icon: const Icon(Icons.refresh), onPressed: _loadBuildings),
+              tooltip: 'Refresh buildings',
+              icon: const Icon(Icons.refresh),
+              onPressed: _loadBuildings),
           IconButton(
+            tooltip: 'New building',
             icon: const Icon(Icons.add),
             onPressed: () async {
               await Navigator.push(
@@ -100,7 +104,7 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
           hintStyle: const TextStyle(color: Color(0xff526966)),
           prefixIcon: const Icon(Icons.search, color: Color(0xff00675d)),
           filled: true,
-          fillColor: Colors.black26,
+          fillColor: Colors.white,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
@@ -172,9 +176,40 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: _filteredBuildings.length,
-        itemBuilder: (context, index) => _buildBuildingCard(_filteredBuildings[index]),
+        itemBuilder: (context, index) =>
+            _buildBuildingCard(_filteredBuildings[index]),
       ),
     );
+  }
+
+  Future<void> _publishRoutes(Building building, bool publish) async {
+    if (publish) {
+      final approved = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                  title: const Text('Publish spoken routes?'),
+                  content: Text(
+                      'Anyone can download all stops, paths and positioning data across every floor of ${building.name}, including later edits. Visitors may keep offline copies. Plan images are listed separately.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Publish')),
+                  ]));
+      if (approved != true || !mounted) return;
+    }
+    try {
+      await ApiService.owner
+          .updateBuilding(building.id, {'voice_published': publish});
+      if (mounted) await _loadBuildings();
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Could not change publication. Check your connection and sign in again.')));
+    }
   }
 
   Widget _buildBuildingCard(Building building) {
@@ -188,9 +223,11 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
           children: [
             Expanded(
               child: Text(building.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 18)),
             ),
             IconButton(
+              tooltip: 'Edit building',
               icon: const Icon(Icons.edit, size: 18, color: Color(0xff526966)),
               onPressed: () async {
                 final result = await Navigator.push(
@@ -206,21 +243,32 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
             ),
           ],
         ),
-        subtitle:
-            Text('${building.address} • ${building.floors.length} floors'),
+        subtitle: Text([
+          if (building.address.isNotEmpty) building.address,
+          building.floors.length == 1
+              ? '1 floor'
+              : '${building.floors.length} floors'
+        ].join(' · ')),
         onExpansionChanged: (expanded) async {
           if (expanded) {
             // Lazy load the full building map with nodes/edges if we haven't yet
             // This ensures floor tiles can show node lists
             try {
-              final fullBuilding = await ApiService().downloadMap(building.id);
+              final fullBuilding =
+                  await ApiService.owner.downloadMap(building.id);
               if (mounted) {
                 setState(() {
                   final idx = _buildings.indexWhere((b) => b.id == building.id);
                   if (idx != -1) _buildings[idx] = fullBuilding;
-                  _filteredBuildings = _buildings.where((b) =>
-                    b.name.toLowerCase().contains(_searchController.text.toLowerCase()) ||
-                    b.address.toLowerCase().contains(_searchController.text.toLowerCase())).toList();
+                  _filteredBuildings = _buildings
+                      .where((b) =>
+                          b.name
+                              .toLowerCase()
+                              .contains(_searchController.text.toLowerCase()) ||
+                          b.address
+                              .toLowerCase()
+                              .contains(_searchController.text.toLowerCase()))
+                      .toList();
                 });
               }
             } catch (_) {}
@@ -241,9 +289,9 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
 
           // Add floor button
           ListTile(
-            leading: const Icon(Icons.add_circle, color: Colors.green),
-            title:
-                const Text('Add Floor', style: TextStyle(color: Colors.green)),
+            leading: const Icon(Icons.add_circle, color: Color(0xff00675d)),
+            title: const Text('Add Floor',
+                style: TextStyle(color: Color(0xff00675d))),
             onTap: () async {
               final result = await Navigator.push(
                 context,
@@ -257,6 +305,22 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
             },
           ),
 
+          if (building.visitorCode != null)
+            ListTile(
+                leading: const Icon(Icons.qr_code),
+                title: const Text('Visitor code'),
+                subtitle: const Text('Show a QR code for listed floors'),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => BuildingPoster(
+                            name: building.name,
+                            code: building.visitorCode!)))),
+          SwitchListTile(
+              title: const Text('Publish spoken routes'),
+              subtitle: const Text('Share navigation data for all floors'),
+              value: building.voicePublished,
+              onChanged: (v) => _publishRoutes(building, v)),
           // Record magnetic data
           ListTile(
             leading: const Icon(Icons.sensors, color: Color(0xff8b4419)),
@@ -266,7 +330,7 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
               // Need full building data with nodes for magnetic recording
               try {
                 final fullBuilding =
-                    await ApiService().downloadMap(building.id);
+                    await ApiService.owner.downloadMap(building.id);
                 if (mounted) {
                   final result = await Navigator.push(
                       context,
@@ -289,7 +353,8 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.edit_note, color: Color(0xff00675d)),
-            title: const Text('Edit Building Details', style: TextStyle(color: Color(0xff00675d))),
+            title: const Text('Edit Building Details',
+                style: TextStyle(color: Color(0xff00675d))),
             onTap: () async {
               final result = await Navigator.push(
                 context,
@@ -322,12 +387,15 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.settings, size: 20, color: Color(0xff526966)),
+            tooltip: 'Edit floor',
+            icon:
+                const Icon(Icons.settings, size: 20, color: Color(0xff526966)),
             onPressed: () async {
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => FloorFormScreen(buildingId: building.id, floor: floor),
+                  builder: (_) =>
+                      FloorFormScreen(buildingId: building.id, floor: floor),
                 ),
               );
               if (result == true) {
@@ -336,13 +404,15 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
             },
           ),
           IconButton(
+            tooltip: 'Edit route map',
             icon: const Icon(Icons.edit_location_alt, color: Color(0xff00675d)),
             onPressed: () async {
               // Navigate to Map Editor for this floor
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => MapEditorScreen(building: building, floor: floor),
+                  builder: (_) =>
+                      MapEditorScreen(building: building, floor: floor),
                 ),
               );
               if (result == true) {
@@ -356,13 +426,21 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
         ListTile(
           leading: const Icon(Icons.place_outlined),
           title: const Text('Visitor directory'),
-          subtitle: Text(floor.floorPlanUrl == null ? 'Upload a plan in Edit floor first' : 'Add names and pins to this floor'),
-          onTap: floor.floorPlanUrl == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => DirectoryEditor(floorId:floor.id))),
+          subtitle: Text(floor.floorPlanUrl == null
+              ? 'Upload a plan in Edit floor first'
+              : 'Add names and pins to this floor'),
+          onTap: floor.floorPlanUrl == null
+              ? null
+              : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => DirectoryEditor(floorId: floor.id))),
         ),
         if (floor.nodes.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('No nodes on this floor yet.', style: TextStyle(color: Color(0xff526966), fontSize: 12)),
+            child: Text('No nodes on this floor yet.',
+                style: TextStyle(color: Color(0xff526966), fontSize: 12)),
           )
         else
           Container(
@@ -370,33 +448,42 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Nodes registered:', style: TextStyle(color: Color(0xff526966), fontSize: 11, fontWeight: FontWeight.bold)),
+                const Text('Nodes registered:',
+                    style: TextStyle(
+                        color: Color(0xff526966),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 ...floor.nodes.map((node) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _getIconForType(node.nodeType),
-                        size: 14,
-                        color: Color(0xff526966),
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _getIconForType(node.nodeType),
+                            size: 14,
+                            color: Color(0xff526966),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              node.name,
+                              style: const TextStyle(
+                                  fontSize: 13, color: Color(0xff102f30)),
+                            ),
+                          ),
+                          if (node.hasMagneticData)
+                            const Icon(Icons.sensors,
+                                size: 14, color: Color(0xff00675d)),
+                          if (node.hasVisualData)
+                            const Icon(Icons.camera_alt,
+                                size: 14, color: Colors.blue),
+                          if (!node.hasMagneticData && !node.hasVisualData)
+                            const Text('unmapped',
+                                style: TextStyle(
+                                    fontSize: 10, color: Color(0xff526966))),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          node.name,
-                          style: const TextStyle(fontSize: 13, color: Color(0xff102f30)),
-                        ),
-                      ),
-                      if (node.hasMagneticData)
-                        const Icon(Icons.sensors, size: 14, color: Colors.green),
-                      if (node.hasVisualData)
-                        const Icon(Icons.camera_alt, size: 14, color: Colors.blue),
-                      if (!node.hasMagneticData && !node.hasVisualData)
-                        const Text('unmapped', style: TextStyle(fontSize: 10, color: Color(0xff526966))),
-                    ],
-                  ),
-                )),
+                    )),
               ],
             ),
           ),
@@ -406,20 +493,28 @@ class _BuildingListScreenState extends State<BuildingListScreen> {
 
   IconData _getIconForType(String type) {
     switch (type.toLowerCase()) {
-      case 'room': return Icons.door_front_door;
-      case 'shop': return Icons.shopping_bag;
-      case 'restroom': return Icons.wc;
-      case 'elevator': return Icons.elevator;
-      case 'staircase': return Icons.stairs;
-      case 'entrance': return Icons.login;
-      case 'exit': return Icons.logout;
-      default: return Icons.place;
+      case 'room':
+        return Icons.door_front_door;
+      case 'shop':
+        return Icons.shopping_bag;
+      case 'restroom':
+        return Icons.wc;
+      case 'elevator':
+        return Icons.elevator;
+      case 'staircase':
+        return Icons.stairs;
+      case 'entrance':
+        return Icons.login;
+      case 'exit':
+        return Icons.logout;
+      default:
+        return Icons.place;
     }
   }
 
   Future<void> _refreshBuilding(int buildingId) async {
     try {
-      final fullBuilding = await ApiService().downloadMap(buildingId);
+      final fullBuilding = await ApiService.owner.downloadMap(buildingId);
       if (mounted) {
         setState(() {
           final idx = _buildings.indexWhere((b) => b.id == buildingId);

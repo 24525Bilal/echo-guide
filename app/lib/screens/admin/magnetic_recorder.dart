@@ -314,7 +314,7 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
       double z, double magnitude, double variance, double stdDev) async {
     setState(() => _isSaving = true);
     try {
-      final api = ApiService();
+      final api = ApiService.owner;
       final floorId = _selectedFloor?.id ?? widget.building.floors.first.id;
       await api.updateNodes(floorId, [
         {
