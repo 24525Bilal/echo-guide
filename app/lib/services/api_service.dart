@@ -2,15 +2,60 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/building.dart';
+import '../models/directory.dart';
 import '../config/constants.dart';
 
 /// Handles all HTTP communication with the Django backend
 class ApiService {
+  Future<List<DirectoryFloor>> directory(int buildingId) async {
+    final result = await http
+        .get(Uri.parse('$apiBaseUrl/buildings/$buildingId/directory/'))
+        .timeout(const Duration(seconds: 10));
+    if (result.statusCode != 200) throw Exception('Directory unavailable');
+    return [
+      for (final floor in jsonDecode(utf8.decode(result.bodyBytes)))
+        DirectoryFloor.fromJson(floor)
+    ];
+  }
+
+  Future<DirectoryFloor> directoryFloor(int floorId) async {
+    final result = await http
+        .get(Uri.parse('$apiBaseUrl/floors/$floorId/directory/'))
+        .timeout(const Duration(seconds: 10));
+    if (result.statusCode != 200) throw Exception('Floor unavailable');
+    return DirectoryFloor.fromJson(jsonDecode(utf8.decode(result.bodyBytes)));
+  }
+
+  Future<void> saveDirectory(
+      DirectoryFloor floor, List<Place> places, bool listed) async {
+    final result = await http
+        .put(Uri.parse('$apiBaseUrl/floors/${floor.id}/directory/'),
+            headers: {'Content-Type': 'application/json; charset=utf-8'},
+            body: jsonEncode({
+              'floor_plan_image': floor.image,
+              'directory_places': places,
+              'directory_listed': listed
+            }))
+        .timeout(const Duration(seconds: 15));
+    if (result.statusCode != 200)
+      throw Exception(
+          'Check your connection and reload the current floor plan.');
+  }
+
+  Future<void> setPathAccess(int id, bool accessible) async {
+    final response = await http.patch(Uri.parse('$apiBaseUrl/edges/$id/'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'is_accessible': accessible}));
+    if (response.statusCode != 200) {
+      throw Exception('Could not update path $id');
+    }
+  }
+
   /// Get list of all buildings
   Future<List<Building>> getBuildings() async {
     final response = await http.get(Uri.parse('$apiBaseUrl/buildings/'));
     if (response.statusCode == 200) {
-      List<dynamic> data = json.decode(response.body);
+      List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
       return data.map((b) => Building.fromJson(b)).toList();
     }
     throw Exception('Failed to load buildings');
@@ -154,11 +199,11 @@ class ApiService {
   }
 
   /// Update an existing floor (admin)
-  Future<void> updateFloor(int buildingId, int floorId, int floorNumber, String floorName,
-      Uint8List? imageBytes, String? imageName) async {
+  Future<void> updateFloor(int buildingId, int floorId, int floorNumber,
+      String floorName, Uint8List? imageBytes, String? imageName) async {
     var request = http.MultipartRequest(
       'PATCH',
-      Uri.parse('$apiBaseUrl/buildings/$buildingId/floors/$floorId/'),
+      Uri.parse('$apiBaseUrl/floors/$floorId/'),
     );
     request.fields['floor_number'] = floorNumber.toString();
     request.fields['floor_name'] = floorName;

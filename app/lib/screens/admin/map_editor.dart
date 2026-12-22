@@ -28,6 +28,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
   final List<TempEdge> _temporaryEdges = [];
   Node? _firstNodeForEdge;
   bool _isSaving = false;
+  final _newIds = <Node, int>{};
   bool _isEdgeMode = false;
   bool _isAutoDetecting = false;
 
@@ -41,13 +42,17 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
     super.initState();
     // Load existing nodes and edges into temp lists for editing
     _temporaryNodes.addAll(widget.floor.nodes);
-    
+
     // Convert Floor's Edge objects to TempEdge for the painter
     for (var edge in widget.floor.edges) {
-      final from = _temporaryNodes.where((n) => n.id == edge.fromNodeId).firstOrNull;
-      final to = _temporaryNodes.where((n) => n.id == edge.toNodeId).firstOrNull;
+      final from =
+          _temporaryNodes.where((n) => n.id == edge.fromNodeId).firstOrNull;
+      final to =
+          _temporaryNodes.where((n) => n.id == edge.toNodeId).firstOrNull;
       if (from != null && to != null) {
         _temporaryEdges.add(TempEdge(
+          serverId: edge.id,
+          isAccessible: edge.isAccessible && !edge.direction.contains('stairs'),
           fromNode: from,
           toNode: to,
           distanceMeters: edge.distanceMeters,
@@ -187,7 +192,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
               const SizedBox(height: 8),
               Text(
                   'Position: (${localPosition.dx.toStringAsFixed(0)}, ${localPosition.dy.toStringAsFixed(0)})',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  style: const TextStyle(color: Color(0xff526966), fontSize: 12)),
             ],
           ),
           actions: [
@@ -247,12 +252,13 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
         TextEditingController(text: initialMeters.toStringAsFixed(2));
     int steps = (initialMeters * 1.4).round();
     String selectedDirection = 'straight';
+    bool accessible = false;
 
     showDialog(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Create Path (Edge)'),
+          title: const Text('Add a path'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -290,7 +296,8 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                   onChanged: (val) {
                     final newMeters = double.tryParse(val) ?? 0.0;
                     setDialogState(() {
-                      steps = (newMeters * 1.4).round();
+                      steps =
+                          newMeters.isFinite ? (newMeters * 1.4).round() : 0;
                     });
                   },
                 ),
@@ -311,7 +318,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                       Text(
                           'Map distance: ${pixelDist.toStringAsFixed(0)} pixels',
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
+                              fontSize: 12, color: Color(0xff526966))),
                     ],
                   ),
                 ),
@@ -328,6 +335,15 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                   onChanged: (v) =>
                       setDialogState(() => selectedDirection = v!),
                 ),
+                SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Verified step-free'),
+                    subtitle: const Text(
+                        'Leave off for stairs or an unchecked path.'),
+                    value: accessible && !selectedDirection.contains('stairs'),
+                    onChanged: selectedDirection.contains('stairs')
+                        ? null
+                        : (v) => setDialogState(() => accessible = v)),
               ],
             ),
           ),
@@ -340,23 +356,27 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                final finalMeters =
-                    double.tryParse(distController.text) ?? initialMeters;
-                setState(() {
-                  _temporaryEdges.add(TempEdge(
-                    fromNode: from,
-                    toNode: to,
-                    distanceMeters: finalMeters,
-                    distanceSteps: (finalMeters * 1.4).round(),
-                    direction: selectedDirection,
-                    instruction:
-                        '${_directionLabel(selectedDirection)} for ${(finalMeters * 1.4).round()} steps to reach ${to.name}',
-                  ));
-                  _firstNodeForEdge = null;
-                });
-                Navigator.pop(c);
-              },
+              onPressed: steps <= 0
+                  ? null
+                  : () {
+                      final finalMeters =
+                          double.tryParse(distController.text) ?? initialMeters;
+                      setState(() {
+                        _temporaryEdges.add(TempEdge(
+                          isAccessible: accessible &&
+                              !selectedDirection.contains('stairs'),
+                          fromNode: from,
+                          toNode: to,
+                          distanceMeters: finalMeters,
+                          distanceSteps: (finalMeters * 1.4).round(),
+                          direction: selectedDirection,
+                          instruction:
+                              '${_directionLabel(selectedDirection)} for ${(finalMeters * 1.4).round()} steps to reach ${to.name}',
+                        ));
+                        _firstNodeForEdge = null;
+                      });
+                      Navigator.pop(c);
+                    },
               child: const Text('Create Path'),
             ),
           ],
@@ -452,47 +472,55 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
     try {
       final api = ApiService();
 
-      // 1. Upload all nodes
-      final nodeData = _temporaryNodes
-          .map((n) => {
-                'name': n.name,
-                'node_type': n.nodeType,
-                'x_position': n.xPosition,
-                'y_position': n.yPosition,
-              })
+      // Keep server IDs stable so edits preserve fingerprints and cross-floor links.
+      final additions = _temporaryNodes
+          .where((n) => n.id < 0 && !_newIds.containsKey(n))
           .toList();
-
-      final savedNodes = await api.uploadNodes(widget.floor.id, nodeData);
-
-      // 2. Build name → server ID mapping
-      Map<String, int> nameToId = {};
-      for (int i = 0;
-          i < _temporaryNodes.length && i < savedNodes.length;
-          i++) {
-        nameToId[_temporaryNodes[i].name] = savedNodes[i]['id'];
+      final ids = {
+        for (final n in _temporaryNodes.where((n) => n.id > 0)) n: n.id
+      };
+      if (additions.isNotEmpty) {
+        final saved = await api.uploadNodes(widget.floor.id, [
+          for (final n in additions)
+            {
+              'name': n.name,
+              'node_type': n.nodeType,
+              'x_position': n.xPosition,
+              'y_position': n.yPosition,
+            }
+        ]);
+        for (var i = 0; i < additions.length; i++) {
+          _newIds[additions[i]] = saved[i]['id'] as int;
+        }
       }
-
-      // 3. Upload edges using server IDs
-      if (_temporaryEdges.isNotEmpty) {
-        final edgeData = _temporaryEdges
-            .map((e) => {
-                  'from_node': nameToId[e.fromNode.name],
-                  'to_node': nameToId[e.toNode.name],
-                  'distance_meters': e.distanceMeters,
-                  'distance_steps': e.distanceSteps,
-                  'direction': e.direction,
-                  'instruction': e.instruction,
-                })
-            .toList();
-
-        await api.uploadEdges(edgeData);
+      ids.addAll(_newIds);
+      final paths = <Map<String, dynamic>>[];
+      for (final e in _temporaryEdges) {
+        if (e.serverId != null) {
+          final original =
+              widget.floor.edges.firstWhere((item) => item.id == e.serverId);
+          if (original.isAccessible != e.isAccessible) {
+            await api.setPathAccess(e.serverId!, e.isAccessible);
+          }
+        } else {
+          paths.add({
+            'from_node': ids[e.fromNode],
+            'to_node': ids[e.toNode],
+            'distance_meters': e.distanceMeters,
+            'distance_steps': e.distanceSteps,
+            'direction': e.direction,
+            'instruction': e.instruction,
+            'is_accessible': e.isAccessible
+          });
+        }
       }
+      if (paths.isNotEmpty) await api.uploadEdges(paths);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
-                  '✅ Saved ${_temporaryNodes.length} nodes and ${_temporaryEdges.length} paths!')),
+                  'Saved ${_temporaryNodes.length} nodes and ${_temporaryEdges.length} paths!')),
         );
         Navigator.pop(context, true); // Return true to trigger refresh
       }
@@ -513,7 +541,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('${widget.building.name} - ${widget.floor.floorName}'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
         actions: [
           if (widget.localImageFile != null)
             IconButton(
@@ -613,11 +641,11 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
       color = Colors.blue;
     } else if (_isEdgeMode) {
       text = _firstNodeForEdge == null
-          ? '🔗 PATH MODE: Tap FROM node'
-          : '🔗 PATH MODE: Tap TO node (from: ${_firstNodeForEdge!.name})';
+          ? 'Tap the start of the path'
+          : 'Choose the next stop after ${_firstNodeForEdge!.name}';
       color = Colors.green;
     } else {
-      text = '📍 NODE MODE: Tap to place a node';
+      text = 'Tap the plan to add a place';
       color = Colors.orange;
     }
 
@@ -642,12 +670,12 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
           width: double.infinity, height: double.infinity, fit: BoxFit.contain);
     }
     return Container(
-      color: Colors.grey[900],
+      color: const Color(0xffe5ece9),
       child: const Center(
           child: Text(
               'No Floor Plan Image\nUpload one first from the floor list',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 16))),
+              style: TextStyle(color: Color(0xff526966), fontSize: 16))),
     );
   }
 
@@ -656,20 +684,19 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
   Widget _buildBottomPanel() {
     return Container(
       padding: const EdgeInsets.all(12),
-      color: const Color(0xFF1E1E2E),
+      color: const Color(0xfff6f8f7),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Stats row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: 16,
             children: [
               Text(
-                  '📍 Nodes: ${_temporaryNodes.length}  •  🔗 Paths: ${_temporaryEdges.length}',
+                  'Places: ${_temporaryNodes.length}  •  Paths: ${_temporaryEdges.length}',
                   style: const TextStyle(
                       fontSize: 14, fontWeight: FontWeight.bold)),
               Text('Scale: ${_pixelsPerMeter.toStringAsFixed(1)} px/m',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: const TextStyle(fontSize: 12, color: Color(0xff526966))),
             ],
           ),
 
@@ -683,28 +710,19 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                 itemCount: _temporaryEdges.length,
                 itemBuilder: (context, index) {
                   final edge = _temporaryEdges[index];
-                  return Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withAlpha(30),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue.withAlpha(80)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('${edge.fromNode.name} → ${edge.toNode.name}',
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.bold)),
-                        Text(
-                            '${edge.distanceMeters.toStringAsFixed(1)}m  •  ${edge.distanceSteps} steps  •  ${edge.direction}',
-                            style: const TextStyle(
-                                fontSize: 10, color: Colors.grey)),
-                      ],
-                    ),
+                  return ActionChip(
+                    avatar: Icon(
+                        edge.isAccessible ? Icons.accessible : Icons.block,
+                        size: 18),
+                    label: Text(
+                        '${edge.fromNode.name} → ${edge.toNode.name} · ${edge.distanceSteps} steps'),
+                    tooltip: edge.isAccessible
+                        ? 'Step-free. Tap to exclude'
+                        : 'Excluded from step-free routes. Tap to mark verified',
+                    onPressed: edge.direction.contains('stairs')
+                        ? null
+                        : () => setState(
+                            () => edge.isAccessible = !edge.isAccessible),
                   );
                 },
               ),
@@ -713,16 +731,17 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
 
           const SizedBox(height: 4),
           // Actions
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
             children: [
-              if (_temporaryEdges.isNotEmpty)
+              if (_temporaryEdges.isNotEmpty &&
+                  _temporaryEdges.last.serverId == null)
                 TextButton(
                   onPressed: () => setState(() => _temporaryEdges.removeLast()),
                   child: const Text('Undo Path',
                       style: TextStyle(color: Colors.orange, fontSize: 12)),
                 ),
-              if (_temporaryNodes.isNotEmpty)
+              if (_temporaryNodes.isNotEmpty && _temporaryNodes.last.id < 0)
                 TextButton(
                   onPressed: () => setState(() {
                     _temporaryEdges.removeWhere((e) =>
@@ -735,11 +754,11 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                 ),
               TextButton(
                 onPressed: () => setState(() {
-                  _temporaryNodes.clear();
-                  _temporaryEdges.clear();
+                  _temporaryNodes.removeWhere((n) => n.id < 0);
+                  _temporaryEdges.removeWhere((e) => e.serverId == null);
                   _firstNodeForEdge = null;
                 }),
-                child: const Text('Clear All',
+                child: const Text('Clear additions',
                     style: TextStyle(color: Colors.red, fontSize: 12)),
               ),
             ],

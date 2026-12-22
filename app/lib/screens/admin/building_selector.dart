@@ -14,7 +14,7 @@ class BuildingSelectorScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
       ),
       body: FutureBuilder<List<Building>>(
         future: ApiService().getBuildings(),
@@ -36,7 +36,7 @@ class BuildingSelectorScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final b = buildings[index];
               return ListTile(
-                leading: const Icon(Icons.business, color: Color(0xFF4FC3F7)),
+                leading: const Icon(Icons.business, color: Color(0xff00675d)),
                 title: Text(b.name),
                 subtitle: Text(b.address),
                 onTap: () => Navigator.push(

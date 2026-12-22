@@ -1,20 +1,21 @@
-# What we're working on
+# Working indoor navigation prototype
 
-## More routes in the demo
+The [board](https://github.com/users/24525Bilal/projects/2) tracks the [v0.1.0 milestone](https://github.com/24525Bilal/echo-guide/milestone/1). The first pre-alpha is for trying the simulator and reporting problems. Spoken directions are in English.
 
-Right now the demo always ends at Reception. We'd like to let people choose a destination on another floor. That would give us a way to try a route with stairs, request a step-free alternative and hear what happens when there isn't one.
+## What you can test now
 
-Two small places to start are the return trip and large text.
+Try searching for “heart” in Cedar Hospital or “phones” in Market Hall. [Add a directory](docs/mapping.md) to a fictional building and check its pins in portrait and landscape.
 
-- Add a [routing test](app/test/navigation_service_test.dart) for the trip back. From Reception, the route should pass through Ground Lobby and end at Main Entrance after 25 steps.
-- Try the [demo screen](app/lib/screens/demo_screen.dart) on a narrow display with text set to 200%. Check that you can read the whole instruction and reach each button without reducing the text size.
+In the offline route demo, choose a destination on either floor. Try the same trip with and without stairs. The route engine ignores paths marked inaccessible when step-free routing is on. The map still needs someone to verify those flags.
 
-We also need a test that compares a fresh Django map export with the [example Flutter reads](app/assets/demo.json). Today it's possible to change the API and leave the demo working against an outdated file.
+In the lobby, choose **Simulate signal loss**. Guidance should pause until you choose a known location. At Reception, reject the arrival prompt and check that the app lets you recover. Counting steps alone can no longer finish the trip.
 
-## When the app loses its place
+## Before a field trial
 
-What should Echo Guide say if the step count suggests you've reached Reception, but the last reliable location match was in the lobby?
+- [Check TalkBack on Android](https://github.com/24525Bilal/echo-guide/issues/8). Test speech interruption, focus order and voice cancellation with a screen reader user.
+- [Review indoor position estimates](https://github.com/24525Bilal/echo-guide/issues/2). The current thresholds reject close matches but haven't been calibrated across devices and buildings.
+- [Review the mapping guide](https://github.com/24525Bilal/echo-guide/issues/12) with a fictional floor. Confirm that the map still shows the same paths and readings after editing.
 
-Before supervised trials, we need a way to pause directions, explain the uncertainty and let the user confirm their location or cancel. We want to test that flow with TalkBack and VoiceOver, including what happens when a new instruction interrupts speech.
+## Supervised evaluation
 
-Field testing also needs an agreed process for consent, permission to map a building and deletion of recorded data. We'll keep using fictional maps for public examples.
+Use the [route sheet and scorecard](docs/pilot.md) for the [single-floor pilot](https://github.com/24525Bilal/echo-guide/issues/11). The first measurements we need are missed turns, location error, premature arrival prompts and how often the guide intervenes. No field results are available yet.

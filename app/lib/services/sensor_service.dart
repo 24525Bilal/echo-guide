@@ -36,9 +36,16 @@ class SensorService extends ChangeNotifier {
   static const int _magBufferSize = 15;
 
   /// Start reading all sensors
+  DateTime? _lastReading;
+  bool get hasFreshReading =>
+      _lastReading != null &&
+      DateTime.now().difference(_lastReading!) < const Duration(seconds: 3);
+
   void startSensors() {
+    stopSensors();
     // Magnetometer → compute smoothed magnitude
     _magnetometerSub = magnetometerEventStream().listen((event) {
+      _lastReading = DateTime.now();
       magX = event.x;
       magY = event.y;
       magZ = event.z;
@@ -74,6 +81,8 @@ class SensorService extends ChangeNotifier {
 
   /// Stop all sensors
   void stopSensors() {
+    _lastReading = null;
+    _magMagnitudeBuffer.clear();
     _magnetometerSub?.cancel();
     _accelerometerSub?.cancel();
     _compassSub?.cancel();

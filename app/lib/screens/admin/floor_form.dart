@@ -59,6 +59,17 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (widget.floor?.floorPlanUrl != null && _imageBytes != null) {
+      final replace = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Replace floor plan?'),
+        content: const Text('This removes the visitor pins and unlists this floor. Review navigation paths before using a different plan.'),
+        actions: [
+          TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Replace')),
+        ],
+      ));
+      if (!mounted || replace != true) return;
+    }
 
     setState(() => _isLoading = true);
     try {
@@ -113,7 +124,7 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.floor == null ? 'Add Floor' : 'Edit Floor'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -148,7 +159,7 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
               const SizedBox(height: 4),
               const Text(
                   'Upload a floor plan photo to use as background in the map editor.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey)),
+                  style: TextStyle(fontSize: 13, color: Color(0xff526966))),
               const SizedBox(height: 8),
 
               // Image picker area
@@ -157,8 +168,8 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
                 child: Container(
                   height: 200,
                   decoration: BoxDecoration(
-                    color: Colors.grey[900],
-                    border: Border.all(color: Colors.grey),
+                    color: const Color(0xffe5ece9),
+                    border: Border.all(color: Color(0xff526966)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: _imageBytes == null
@@ -166,11 +177,11 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.add_a_photo,
-                                size: 48, color: Colors.grey),
+                                size: 48, color: Color(0xff526966)),
                             SizedBox(height: 8),
                             Text('Tap to select floor plan image',
                                 style: TextStyle(
-                                    color: Colors.grey, fontSize: 16)),
+                                    color: Color(0xff526966), fontSize: 16)),
                           ],
                         )
                       : ClipRRect(
@@ -193,7 +204,7 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
                     label: const Text('Choose Image File'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: Color(0xFF4FC3F7)),
+                      side: const BorderSide(color: Color(0xff00675d)),
                     ),
                   ),
                 )
@@ -239,8 +250,8 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
                     style: const TextStyle(fontSize: 18)),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: const Color(0xFF4FC3F7),
-                  foregroundColor: Colors.black,
+                  backgroundColor: const Color(0xff00675d),
+                  foregroundColor: Colors.white,
                 ),
               ),
             ],

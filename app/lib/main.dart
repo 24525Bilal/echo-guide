@@ -34,31 +34,80 @@ class EchoGuideApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Echo Guide',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          colorScheme: const ColorScheme.dark(
-            primary: Color(0xFF4FC3F7),
-            secondary: Color(0xFF81C784),
-            surface: Color(0xFF1E1E2E),
-            error: Color(0xFFFF5252),
-          ),
-          textTheme: const TextTheme(
-            headlineLarge: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-            headlineMedium: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
-            bodyLarge: TextStyle(fontSize: 18, color: Colors.white),
-            labelLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 60),
-              textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ),
+        theme: guideTheme(),
         home: const ModeSelectionScreen(),
       ),
     );
   }
+}
+
+ThemeData guideTheme() {
+  const teal = Color(0xff00675d);
+  const ink = Color(0xff102f30);
+  const paper = Color(0xfff6f8f7);
+  final scheme = ColorScheme.fromSeed(
+      seedColor: teal,
+      primary: teal,
+      onSurface: ink,
+      surface: Colors.white,
+      primaryContainer: const Color(0xffcbede3));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xff91a8a3)));
+  return ThemeData(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: paper,
+    appBarTheme: const AppBarTheme(
+        centerTitle: false,
+        backgroundColor: paper,
+        foregroundColor: ink,
+        scrolledUnderElevation: 0,
+        titleTextStyle:
+            TextStyle(color: ink, fontSize: 21, fontWeight: FontWeight.w700)),
+    dividerColor: const Color(0xffd6e1de),
+    cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape:
+            shape.copyWith(side: const BorderSide(color: Color(0xffd6e1de)))),
+    textTheme: const TextTheme(
+        headlineMedium: TextStyle(
+            fontSize: 27,
+            height: 1.2,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -.6),
+        headlineSmall: TextStyle(
+            fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -.5),
+        titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        bodyMedium:
+            TextStyle(fontSize: 16, height: 1.4, color: Color(0xff425e5b))),
+    listTileTheme: const ListTileThemeData(
+        iconColor: teal,
+        titleTextStyle:
+            TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w600),
+        subtitleTextStyle: TextStyle(color: Color(0xff496360), fontSize: 15)),
+    inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        enabledBorder: border,
+        border: border),
+    filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+            shape: shape,
+            minimumSize: const Size(64, 56),
+            textStyle:
+                const TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+            shape: shape,
+            backgroundColor: teal,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size(64, 54))),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+            shape: shape, minimumSize: const Size(64, 50))),
+  );
 }

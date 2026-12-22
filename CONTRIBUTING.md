@@ -8,7 +8,11 @@ You can [file an issue](https://github.com/24525Bilal/echo-guide/issues/new) wit
 
 Pick a [small task](ROADMAP.md) or bring your own. If you're changing the map format or when the app speaks, describe the proposal in an issue first so we can discuss how it affects existing routes.
 
-Work on a branch in your fork. For a bug fix, add a test that reproduces the problem. For a change to spoken guidance, include the old and new wording in the pull request so reviewers can compare them.
+Branch from `dev` in your fork and open a pull request against `dev`. Use a short branch name such as `feature/map-editor` or `fix/position-accuracy`. Maintainers promote tested changes from `dev` to `main` through a release pull request. Both branches require the Flutter and Django checks to pass and all review conversations to be resolved.
+
+[Good first issues](https://github.com/24525Bilal/echo-guide/labels/good%20first%20issue) are small, self-contained changes. [Help wanted](https://github.com/24525Bilal/echo-guide/labels/help%20wanted) includes accessibility reviews. Use [Discussions](https://github.com/24525Bilal/echo-guide/discussions) to compare approaches before writing code.
+
+For a bug fix, add a test that reproduces the problem. For a change to spoken guidance, include the old and new wording in the pull request so reviewers can compare them.
 
 ### Flutter
 

@@ -47,3 +47,4 @@ app/analysis_output.txt
 *.apk
 *.aab
 *.ipa
+app/android/.kotlin/

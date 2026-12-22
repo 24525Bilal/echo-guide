@@ -43,13 +43,17 @@ void main() {
     var updates = 0;
     nav.addListener(() => updates++);
     expect(nav.matchNextNode(b.id), isTrue);
+    expect(nav.awaitingConfirmation, isTrue);
+    expect(nav.hasArrived, isFalse);
+    expect(nav.onStepDetected(), isFalse);
+    nav.confirmArrival();
     expect(nav.hasArrived, isTrue);
     expect(nav.currentNode, b);
     expect(nav.getCurrentInstruction(), isNull);
     expect(nav.getRemainingSteps(), 0);
     expect(nav.matchNextNode(b.id), isFalse);
     expect(nav.onStepDetected(), isFalse);
-    expect(updates, 1);
+    expect(updates, 2);
   });
 
   test('early destination and duplicate observations cannot skip turns', () {
@@ -57,6 +61,10 @@ void main() {
     expect(nav.matchNextNode(b.id), isTrue);
     expect(nav.matchNextNode(b.id), isFalse);
     expect(nav.matchNextNode(c.id), isTrue);
+    expect(nav.awaitingConfirmation, isTrue);
+    expect(nav.hasArrived, isFalse);
+    expect(nav.onStepDetected(), isFalse);
+    nav.confirmArrival();
     expect(nav.hasArrived, isTrue);
   });
 
@@ -67,6 +75,10 @@ void main() {
     expect(nav.getRemainingSteps(), 2);
     expect(nav.onStepDetected(), isFalse);
     expect(nav.onStepDetected(), isTrue);
+    expect(nav.awaitingConfirmation, isTrue);
+    expect(nav.hasArrived, isFalse);
+    expect(nav.onStepDetected(), isFalse);
+    nav.confirmArrival();
     expect(nav.hasArrived, isTrue);
   });
 
@@ -84,6 +96,82 @@ void main() {
     expect(nav.isNavigating, isFalse);
     expect(nav.hasArrived, isFalse);
     expect(nav.currentRoute, isEmpty);
+  });
+
+  test('loss freezes progress until a known waypoint is chosen', () {
+    expect(nav.pause(), isTrue);
+    expect(nav.pause(), isFalse);
+    expect(nav.onStepDetected(), isFalse);
+    expect(nav.matchNextNode(b.id), isFalse);
+    expect(nav.resumeFrom(isolated), isFalse);
+    expect(nav.paused, isTrue);
+    expect(nav.resumeFrom(b), isTrue);
+    expect(nav.getRemainingSteps(), 2);
+    nav.matchNextNode(c.id);
+    nav.pause();
+    nav.confirmArrival();
+    expect(nav.hasArrived, isFalse);
+    expect(nav.resumeFrom(a), isTrue);
+    expect(nav.getRemainingSteps(), 4);
+  });
+
+  test('step-free routes avoid shortcuts and never fall back to stairs', () {
+    for (final direction in ['up_stairs', 'down_stairs', 'straight']) {
+      final shortcut = Edge(
+          id: 9,
+          fromNodeId: 1,
+          toNodeId: 3,
+          distanceMeters: 1,
+          distanceSteps: 1,
+          direction: direction,
+          instruction: 'Shortcut',
+          isAccessible: direction != 'straight');
+      nav.loadMap(Building(id: 1, name: 'Test', floors: [
+        Floor(
+            id: 1,
+            floorNumber: 0,
+            floorName: 'Ground',
+            nodes: [a, b, c],
+            edges: [link(1, 2), link(2, 3), shortcut])
+      ]));
+      expect(nav.findShortestPath(a, c), hasLength(1));
+      expect(nav.findShortestPath(a, c, stepFree: true), hasLength(2));
+      expect(nav.findShortestPath(c, a, stepFree: true), hasLength(2));
+      nav.loadMap(Building(id: 1, name: 'Test', floors: [
+        Floor(
+            id: 1,
+            floorNumber: 0,
+            floorName: 'Ground',
+            nodes: [a, c],
+            edges: [shortcut])
+      ]));
+      nav.startNavigation(c, a, stepFree: true);
+      expect(nav.isNavigating, isFalse);
+    }
+  });
+
+  test('ambiguous fingerprints cannot select the first node', () {
+    Node sample(int id, double mag) => Node(
+        id: id,
+        name: 'Sample',
+        floorId: 1,
+        nodeType: 'room',
+        xPosition: 0,
+        yPosition: 0,
+        magMagnitude: mag);
+    final x = sample(1, 42), y = sample(2, 42.1);
+    for (final points in [
+      [x, y],
+      [y, x],
+      [x]
+    ]) {
+      nav.loadMap(Building(id: 1, name: 'Test', floors: [
+        Floor(id: 1, floorNumber: 0, floorName: 'Ground', nodes: points)
+      ]));
+      expect(nav.findNodeByMagnitude(42), points.length == 1 ? x : null);
+      expect(nav.findNodeByMagnitude(double.nan), isNull);
+      expect(nav.findNodeByMagnitude(0), isNull);
+    }
   });
 
   test('cancelled routes ignore subsequent sensor events', () {
