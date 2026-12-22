@@ -6,6 +6,15 @@ import '../config/constants.dart';
 
 /// Handles all HTTP communication with the Django backend
 class ApiService {
+  Future<void> setPathAccess(int id, bool accessible) async {
+    final response = await http.patch(Uri.parse('$apiBaseUrl/edges/$id/'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'is_accessible': accessible}));
+    if (response.statusCode != 200) {
+      throw Exception('Could not update path $id');
+    }
+  }
+
   /// Get list of all buildings
   Future<List<Building>> getBuildings() async {
     final response = await http.get(Uri.parse('$apiBaseUrl/buildings/'));
@@ -154,8 +163,8 @@ class ApiService {
   }
 
   /// Update an existing floor (admin)
-  Future<void> updateFloor(int buildingId, int floorId, int floorNumber, String floorName,
-      Uint8List? imageBytes, String? imageName) async {
+  Future<void> updateFloor(int buildingId, int floorId, int floorNumber,
+      String floorName, Uint8List? imageBytes, String? imageName) async {
     var request = http.MultipartRequest(
       'PATCH',
       Uri.parse('$apiBaseUrl/buildings/$buildingId/floors/$floorId/'),

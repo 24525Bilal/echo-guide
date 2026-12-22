@@ -3,6 +3,8 @@ import '../../models/node.dart';
 
 /// Stores a temporary edge between two nodes (before saving to backend)
 class TempEdge {
+  final int? serverId;
+  bool isAccessible;
   final Node fromNode;
   final Node toNode;
   final double distanceMeters;
@@ -11,6 +13,8 @@ class TempEdge {
   final String instruction;
 
   TempEdge({
+    this.serverId,
+    required this.isAccessible,
     required this.fromNode,
     required this.toNode,
     required this.distanceMeters,

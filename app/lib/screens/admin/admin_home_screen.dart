@@ -10,21 +10,21 @@ class AdminHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Echo Guide — Admin'),
+        title: const Text('Building mapper'),
         backgroundColor: const Color(0xFF1E1E2E),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Building Mapper',
+              'Map a building',
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Create indoor maps for blind navigation',
+              'Start with a floor plan you have permission to use.',
               style: TextStyle(fontSize: 16, color: Colors.grey),
             ),
             const SizedBox(height: 12),
@@ -36,8 +36,8 @@ class AdminHomeScreen extends StatelessWidget {
                 border: Border.all(color: Colors.blue.withAlpha(60)),
               ),
               child: const Text(
-                'Steps:\n1. Create a Building\n2. Add Floor + Upload floor plan image\n3. Open Map Editor → Place Nodes → Draw Paths\n4. Record Magnetic Data at each node\n5. Test Navigation in User Mode',
-                style: TextStyle(fontSize: 13, color: Colors.white70),
+                'Add a floor, calibrate its scale and place landmarks. Connect them with paths, then record the readings at each stop.',
+                style: TextStyle(fontSize: 16, color: Colors.white70),
               ),
             ),
             const SizedBox(height: 24),
@@ -64,7 +64,6 @@ class AdminHomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Manage buildings — THE MAIN BUTTON
             _AdminCard(
               icon: Icons.edit_location_alt,
               title: 'Manage Buildings',

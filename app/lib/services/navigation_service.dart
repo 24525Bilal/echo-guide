@@ -3,28 +3,80 @@ import 'dart:math';
 import '../models/node.dart';
 import '../models/edge.dart';
 import '../models/building.dart';
-import '../config/constants.dart';
+import 'position_service.dart';
 
-/// Handles pathfinding (Dijkstra/A*) and turn-by-turn instruction generation
+/// Route costs are step counts. Floor plan pixels have no common scale.
 class NavigationService extends ChangeNotifier {
   List<Edge> currentRoute = [];
   List<Node> currentRoutePath = []; // ordered list of nodes on the path
   List<String> instructions = [];
   int currentStepIndex = 0;
   bool isNavigating = false;
+  bool paused = false;
+  bool awaitingConfirmation = false;
+  bool stepFree = false;
+  bool get tracking => isNavigating && !paused && !awaitingConfirmation;
+  String get guidance {
+    if (paused) {
+      return 'Position uncertain. Guidance paused. Confirm a known location or end the route.';
+    }
+    if (awaitingConfirmation) {
+      return 'Are you at ${destination?.name}? Check your surroundings before confirming.';
+    }
+    if (hasArrived) return 'Arrival confirmed at ${destination?.name}.';
+    return getCurrentInstruction() ?? 'No active route.';
+  }
+
+  bool pause() {
+    if (!isNavigating || paused) return false;
+    paused = true;
+    awaitingConfirmation = false;
+    notifyListeners();
+    return true;
+  }
+
+  void confirmArrival() {
+    if (!awaitingConfirmation) return;
+    awaitingConfirmation = false;
+    currentNode = destination;
+    currentStepIndex = currentRoute.length;
+    stepsWalkedOnCurrentEdge = 0;
+    isNavigating = false;
+    notifyListeners();
+  }
+
+  bool resumeFrom(Node point) {
+    final target = destination;
+    if (!paused || target == null) return false;
+    if (point.id == target.id) {
+      paused = false;
+      awaitingConfirmation = true;
+      notifyListeners();
+      return true;
+    }
+    if (findShortestPath(point, target, stepFree: stepFree).isEmpty) {
+      return false;
+    }
+    startNavigation(point, target, stepFree: stepFree);
+    return true;
+  }
+
   Node? destination;
   Node? currentNode;
   int stepsWalkedOnCurrentEdge = 0;
 
   // All map data
   List<Node> _allNodes = [];
+  final Map<int, String> floorNames = {};
   List<Edge> _allEdges = [];
 
   /// Load map data from a building
   void loadMap(Building building) {
+    floorNames.clear();
     _allNodes = [];
     _allEdges = [];
     for (var floor in building.floors) {
+      floorNames[floor.id] = floor.floorName;
       _allNodes.addAll(floor.nodes);
       _allEdges.addAll(floor.edges);
     }
@@ -34,12 +86,17 @@ class NavigationService extends ChangeNotifier {
   List<Node> get allNodes => _allNodes;
   List<Edge> get allEdges => _allEdges;
 
-  /// A* pathfinding — finds shortest path from start to end
-  List<Edge> findShortestPath(Node start, Node end) {
+  /// Dijkstra search with optional step-free filtering.
+  List<Edge> findShortestPath(Node start, Node end, {bool stepFree = false}) {
     // Build adjacency list (bidirectional)
     Map<int, List<Edge>> adjacency = {};
     final nodeIds = _allNodes.map((node) => node.id).toSet();
     for (var edge in _allEdges) {
+      if (edge.distanceSteps <= 0 ||
+          (stepFree &&
+              (!edge.isAccessible || edge.direction.contains('stairs')))) {
+        continue;
+      }
       if (!nodeIds.contains(edge.fromNodeId) ||
           !nodeIds.contains(edge.toNodeId)) {
         continue;
@@ -58,24 +115,20 @@ class NavigationService extends ChangeNotifier {
           ));
     }
 
-    // A* algorithm
     Map<int, double> gScore = {}; // Cost from start
-    Map<int, double> fScore = {}; // gScore + heuristic
     Map<int, Edge?> cameFromEdge = {};
     var openSet = <int>{start.id};
     var closedSet = <int>{};
 
     for (var node in _allNodes) {
       gScore[node.id] = double.infinity;
-      fScore[node.id] = double.infinity;
     }
     gScore[start.id] = 0;
-    fScore[start.id] = _heuristic(start, end);
 
     while (openSet.isNotEmpty) {
-      // Pick node in openSet with lowest fScore
+      // Pick node in openSet with lowest step count
       int currentId = openSet.reduce((a, b) =>
-          (fScore[a] ?? double.infinity) < (fScore[b] ?? double.infinity)
+          (gScore[a] ?? double.infinity) < (gScore[b] ?? double.infinity)
               ? a
               : b);
 
@@ -93,10 +146,6 @@ class NavigationService extends ChangeNotifier {
         if (tentativeG < (gScore[edge.toNodeId] ?? double.infinity)) {
           cameFromEdge[edge.toNodeId] = edge;
           gScore[edge.toNodeId] = tentativeG;
-
-          Node? toNode = _findNodeById(edge.toNodeId);
-          fScore[edge.toNodeId] =
-              tentativeG + (toNode != null ? _heuristic(toNode, end) : 0);
 
           openSet.add(edge.toNodeId);
         }
@@ -116,18 +165,14 @@ class NavigationService extends ChangeNotifier {
     return path;
   }
 
-  /// Heuristic function for A* (Euclidean distance in pixels/steps)
-  double _heuristic(Node a, Node b) {
-    double dx = a.xPosition - b.xPosition;
-    double dy = a.yPosition - b.yPosition;
-    return sqrt(dx * dx + dy * dy) / 50.0 * 1.4; // pixels → approx steps
-  }
-
   /// Start navigation from start node to end node
-  void startNavigation(Node start, Node end) {
+  void startNavigation(Node start, Node end, {bool stepFree = false}) {
+    this.stepFree = stepFree;
+    paused = false;
+    awaitingConfirmation = false;
     destination = end;
     currentNode = start;
-    currentRoute = findShortestPath(start, end);
+    currentRoute = findShortestPath(start, end, stepFree: stepFree);
     if (currentRoute.isEmpty) {
       stopNavigation();
       return;
@@ -194,7 +239,7 @@ class NavigationService extends ChangeNotifier {
     }
 
     if (toNode != null && toNode.nodeType != 'junction') {
-      result += '. You will arrive at the ${toNode.name}';
+      result += ' toward ${toNode.name}';
     } else if (toNode != null && toNode.nodeType == 'junction') {
       result += ' to reach the intersection';
     }
@@ -203,13 +248,13 @@ class NavigationService extends ChangeNotifier {
 
   /// Get current instruction
   String? getCurrentInstruction() {
-    if (!isNavigating || currentStepIndex >= instructions.length) return null;
+    if (!tracking || currentStepIndex >= instructions.length) return null;
     return instructions[currentStepIndex];
   }
 
   /// Get next instruction preview
   String? getNextInstruction() {
-    if (!isNavigating || currentStepIndex + 1 >= instructions.length) {
+    if (!tracking || currentStepIndex + 1 >= instructions.length) {
       return null;
     }
     return 'Next: ${instructions[currentStepIndex + 1]}';
@@ -231,7 +276,7 @@ class NavigationService extends ChangeNotifier {
   /// Called every time a step is detected by SensorService
   /// Returns true if we advanced to the next edge
   bool onStepDetected() {
-    if (!isNavigating || currentStepIndex >= currentRoute.length) return false;
+    if (!tracking || currentStepIndex >= currentRoute.length) return false;
 
     stepsWalkedOnCurrentEdge++;
     if (stepsWalkedOnCurrentEdge < getCurrentEdgeSteps()) {
@@ -244,21 +289,26 @@ class NavigationService extends ChangeNotifier {
 
   /// Position estimates can confirm the next waypoint but cannot skip turns.
   bool matchNextNode(int nodeId) {
-    if (!isNavigating || currentRoute[currentStepIndex].toNodeId != nodeId) {
+    if (!tracking || currentRoute[currentStepIndex].toNodeId != nodeId) {
       return false;
     }
     _completeEdge();
     return true;
   }
 
-  bool get canSkip =>
-      isNavigating && currentStepIndex + 1 < currentRoute.length;
+  bool get canSkip => tracking && currentStepIndex + 1 < currentRoute.length;
 
   void advanceStep() {
     if (canSkip) _completeEdge();
   }
 
   void _completeEdge() {
+    if (currentStepIndex == currentRoute.length - 1) {
+      awaitingConfirmation = true;
+      stepsWalkedOnCurrentEdge = getCurrentEdgeSteps();
+      notifyListeners();
+      return;
+    }
     currentStepIndex++;
     stepsWalkedOnCurrentEdge = 0;
     currentNode = currentRoutePath[currentStepIndex];
@@ -293,6 +343,8 @@ class NavigationService extends ChangeNotifier {
 
   /// Stop navigation
   void stopNavigation() {
+    paused = false;
+    awaitingConfirmation = false;
     isNavigating = false;
     currentRoute = [];
     currentRoutePath = [];
@@ -312,53 +364,15 @@ class NavigationService extends ChangeNotifier {
     return null;
   }
 
-  /// Find a node by name using multi-strategy fuzzy matching
-  /// Handles: exact match, contains, reverse contains, word-by-word scoring
+  /// A partial name is useful only when it identifies a single destination.
   Node? findNodeByName(String name) {
-    String query = name.toLowerCase().trim();
+    final query = name.toLowerCase().trim();
     if (query.isEmpty) return null;
-
-    // 1. Exact match
-    for (var node in _allNodes) {
-      if (node.name.toLowerCase() == query) return node;
-    }
-
-    // 2. Node name contains the query (e.g., query="kitchen" matches "Staff Kitchen")
-    for (var node in _allNodes) {
-      if (node.name.toLowerCase().contains(query)) return node;
-    }
-
-    // 3. Query contains the node name (e.g., query="go to the kitchen area" matches "Kitchen")
-    for (var node in _allNodes) {
-      if (query.contains(node.name.toLowerCase())) return node;
-    }
-
-    // 4. Word-by-word scoring — find the node with the most matching words
-    List<String> queryWords =
-        query.split(' ').where((w) => w.length > 1).toList();
-    if (queryWords.isEmpty) return null;
-
-    Node? bestMatch;
-    int bestScore = 0;
-
-    for (var node in _allNodes) {
-      if (node.nodeType == 'junction') continue; // Skip junctions
-      String nodeName = node.name.toLowerCase();
-      int score = 0;
-      for (var word in queryWords) {
-        if (nodeName.contains(word)) score += 2; // Strong match
-      }
-      // Also check if any word in the node name appears in the query
-      for (var nodeWord in nodeName.split(' ')) {
-        if (nodeWord.length > 1 && query.contains(nodeWord)) score++;
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        bestMatch = node;
-      }
-    }
-
-    return bestMatch;
+    final exact = _allNodes.where((n) => n.name.toLowerCase() == query);
+    if (exact.isNotEmpty) return exact.length == 1 ? exact.single : null;
+    final partial =
+        _allNodes.where((n) => n.name.toLowerCase().contains(query));
+    return partial.length == 1 ? partial.single : null;
   }
 
   /// Find a node by matching magnetic magnitude (rotation-invariant)
@@ -370,28 +384,9 @@ class NavigationService extends ChangeNotifier {
 
   /// Find a node by matching magnitude directly
   Node? findNodeByMagnitude(double liveMagnitude) {
-    Node? bestMatch;
-    double bestDistance = double.infinity;
-
-    for (var node in _allNodes) {
-      if (!node.hasMagneticData) continue;
-
-      // Use magnitude matching (rotation-invariant)
-      double dist = (liveMagnitude - node.magMagnitude!).abs();
-
-      // Use node's std_dev for adaptive thresholding
-      // A node with low std_dev needs a tighter match
-      double threshold = node.magStdDev != null
-          ? max(thresholdProbable, node.magStdDev! * 3) // 3-sigma rule
-          : thresholdProbable;
-
-      if (dist < bestDistance && dist < threshold) {
-        bestDistance = dist;
-        bestMatch = node;
-      }
-    }
-
-    return bestMatch;
+    final result =
+        PositionService().findClosestNode(liveMagnitude, 0, 0, _allNodes);
+    return result.confidence == MatchConfidence.confident ? result.node : null;
   }
 
   /// Reverse a direction (for bidirectional edges)
