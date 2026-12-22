@@ -7,6 +7,7 @@ environment:
   sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
+  path: ^1.9.0
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
@@ -36,5 +37,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/demo.json
     - assets/models/
 

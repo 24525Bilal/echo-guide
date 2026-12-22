@@ -114,10 +114,9 @@ class PositionService extends ChangeNotifier {
     // 1. Try magnetic matching (updates estimatedX/Y via WKNN)
     var match = findClosestNode(magX, magY, magZ, nodes);
 
-    if (match.confidence != MatchConfidence.none) {
-      currentNode = match.node;
-      currentConfidence = match.confidence;
-    } else if (stepDetected) {
+    currentConfidence = match.confidence;
+    currentNode = currentConfidence == MatchConfidence.none ? null : match.node;
+    if (currentNode == null && stepDetected) {
       // 2. Dead reckoning fallback — if no magnetic orientation is found,
       // update position based on last known location + step + heading
       double headingRad =

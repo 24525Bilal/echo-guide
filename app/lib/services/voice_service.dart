@@ -3,7 +3,6 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Handles voice input (speech-to-text) and voice output (text-to-speech)
-/// Person A owns this file
 class VoiceService extends ChangeNotifier {
   final SpeechToText _stt = SpeechToText();
   final FlutterTts _tts = FlutterTts();

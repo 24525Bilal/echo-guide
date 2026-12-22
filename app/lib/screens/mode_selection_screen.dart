@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'user/home_screen.dart';
 import 'admin/admin_home_screen.dart';
+import 'demo_screen.dart';
 
 /// First screen — choose User Mode or Admin Mode
 class ModeSelectionScreen extends StatelessWidget {
@@ -10,7 +11,7 @@ class ModeSelectionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(32.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -18,7 +19,8 @@ class ModeSelectionScreen extends StatelessWidget {
               Semantics(
                 label: 'Echo Guide logo',
                 excludeSemantics: true,
-                child: const Icon(Icons.explore, size: 80, color: Color(0xFF4FC3F7)),
+                child: const Icon(Icons.explore,
+                    size: 80, color: Color(0xFF4FC3F7)),
               ),
               const SizedBox(height: 16),
               Text(
@@ -27,12 +29,20 @@ class ModeSelectionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Indoor Navigation for Everyone',
+                'Experimental navigation. Verify your location independently.',
+                textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: Colors.grey,
                     ),
               ),
-              const SizedBox(height: 60),
+              const SizedBox(height: 32),
+              ElevatedButton.icon(
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const DemoScreen())),
+                icon: const Icon(Icons.route),
+                label: const Text('Try offline demo'),
+              ),
+              const SizedBox(height: 20),
               ElevatedButton.icon(
                 onPressed: () {
                   Navigator.push(context,

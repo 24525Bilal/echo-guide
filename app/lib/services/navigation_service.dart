@@ -6,7 +6,6 @@ import '../models/building.dart';
 import '../config/constants.dart';
 
 /// Handles pathfinding (Dijkstra/A*) and turn-by-turn instruction generation
-/// Person B owns this file
 class NavigationService extends ChangeNotifier {
   List<Edge> currentRoute = [];
   List<Node> currentRoutePath = []; // ordered list of nodes on the path
@@ -39,7 +38,12 @@ class NavigationService extends ChangeNotifier {
   List<Edge> findShortestPath(Node start, Node end) {
     // Build adjacency list (bidirectional)
     Map<int, List<Edge>> adjacency = {};
+    final nodeIds = _allNodes.map((node) => node.id).toSet();
     for (var edge in _allEdges) {
+      if (!nodeIds.contains(edge.fromNodeId) ||
+          !nodeIds.contains(edge.toNodeId)) {
+        continue;
+      }
       adjacency.putIfAbsent(edge.fromNodeId, () => []).add(edge);
       // Add reverse edge for bidirectional navigation
       adjacency.putIfAbsent(edge.toNodeId, () => []).add(Edge(
@@ -124,6 +128,10 @@ class NavigationService extends ChangeNotifier {
     destination = end;
     currentNode = start;
     currentRoute = findShortestPath(start, end);
+    if (currentRoute.isEmpty) {
+      stopNavigation();
+      return;
+    }
     stepsWalkedOnCurrentEdge = 0;
 
     // Build the node path and instruction list
@@ -226,40 +234,36 @@ class NavigationService extends ChangeNotifier {
     if (!isNavigating || currentStepIndex >= currentRoute.length) return false;
 
     stepsWalkedOnCurrentEdge++;
-    int needed = getCurrentEdgeSteps();
-
-    if (stepsWalkedOnCurrentEdge >= needed) {
-      // Arrived at the next node, advance to next edge
-      stepsWalkedOnCurrentEdge = 0;
-      currentStepIndex++;
-
-      if (currentStepIndex < currentRoutePath.length) {
-        currentNode = currentRoutePath[currentStepIndex];
-      }
-
-      if (currentStepIndex >= currentRoute.length) {
-        // Reached destination
-        isNavigating = false;
-      }
-
+    if (stepsWalkedOnCurrentEdge < getCurrentEdgeSteps()) {
       notifyListeners();
-      return true;
+      return false;
     }
-
-    notifyListeners();
-    return false;
+    _completeEdge();
+    return true;
   }
 
-  /// Manually advance to next step (skip)
-  void advanceStep() {
-    if (currentStepIndex < currentRoute.length - 1) {
-      currentStepIndex++;
-      stepsWalkedOnCurrentEdge = 0;
-      if (currentStepIndex < currentRoutePath.length) {
-        currentNode = currentRoutePath[currentStepIndex];
-      }
-      notifyListeners();
+  /// Position estimates can confirm the next waypoint but cannot skip turns.
+  bool matchNextNode(int nodeId) {
+    if (!isNavigating || currentRoute[currentStepIndex].toNodeId != nodeId) {
+      return false;
     }
+    _completeEdge();
+    return true;
+  }
+
+  bool get canSkip =>
+      isNavigating && currentStepIndex + 1 < currentRoute.length;
+
+  void advanceStep() {
+    if (canSkip) _completeEdge();
+  }
+
+  void _completeEdge() {
+    currentStepIndex++;
+    stepsWalkedOnCurrentEdge = 0;
+    currentNode = currentRoutePath[currentStepIndex];
+    isNavigating = currentStepIndex < currentRoute.length;
+    notifyListeners();
   }
 
   /// Check if navigation has completed
@@ -355,15 +359,6 @@ class NavigationService extends ChangeNotifier {
     }
 
     return bestMatch;
-  }
-
-  /// Find the nearest entrance node
-  Node? findNearestEntrance() {
-    for (var node in _allNodes) {
-      if (node.nodeType == 'entrance') return node;
-    }
-    // Fallback: return first node
-    return _allNodes.isNotEmpty ? _allNodes.first : null;
   }
 
   /// Find a node by matching magnetic magnitude (rotation-invariant)

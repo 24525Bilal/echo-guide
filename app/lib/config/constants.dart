@@ -2,8 +2,10 @@
 // ignore_for_file: constant_identifier_names
 
 // API
-const String apiBaseUrl =
-    'http://192.168.58.57:8000/api'; // Reachable via Phone Hotspot
+const String apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://10.0.2.2:8000/api',
+);
 
 // Magnetic matching thresholds
 const double thresholdConfident = 1.5;

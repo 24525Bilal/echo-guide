@@ -5,7 +5,6 @@ import '../models/edge.dart';
 import 'api_service.dart';
 
 /// Manages map data — download, cache, and provide access to building maps
-/// Person B owns this file
 class MapService extends ChangeNotifier {
   Building? currentBuilding;
   List<Node> currentNodes = [];

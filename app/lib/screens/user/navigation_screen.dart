@@ -10,7 +10,7 @@ import '../../services/navigation_service.dart';
 import '../../services/sensor_service.dart';
 import '../../services/position_service.dart';
 import '../../services/sensor_fusion_service.dart';
-import '../../models/node.dart';
+
 
 /// Navigation active screen — shows current instruction, live step tracking, and progress
 class NavigationScreen extends StatefulWidget {
@@ -23,6 +23,7 @@ class NavigationScreen extends StatefulWidget {
 }
 
 class _NavigationScreenState extends State<NavigationScreen> {
+  late final SensorService _sensors;
   int _lastStepCount = 0;
   Timer? _positionTimer;
   CameraController? _cameraController;
@@ -34,9 +35,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
     super.initState();
     _initCamera();
     // Start listening to step changes
-    final sensors = context.read<SensorService>();
-    _lastStepCount = sensors.stepCount;
-    sensors.addListener(_onSensorUpdate);
+    _sensors = context.read<SensorService>();
+    _lastStepCount = _sensors.stepCount;
+    _sensors.addListener(_onSensorUpdate);
 
     // Start continuous position tracking loop (magnetic re-matching every 1.5s)
     _positionTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
@@ -45,7 +46,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
     // Speak the first instruction after a short delay
     Future.delayed(const Duration(milliseconds: 500), () {
-      _speakCurrentInstruction();
+      if (mounted) _speakCurrentInstruction();
     });
   }
 
@@ -54,17 +55,14 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _positionTimer?.cancel();
     _cameraTimer?.cancel();
     _cameraController?.dispose();
-    try {
-      final sensors = context.read<SensorService>();
-      sensors.removeListener(_onSensorUpdate);
-    } catch (_) {}
+    _sensors.removeListener(_onSensorUpdate);
     super.dispose();
   }
 
   Future<void> _initCamera() async {
     try {
       final cameras = await availableCameras();
-      if (cameras.isEmpty) return;
+      if (!mounted || cameras.isEmpty) return;
       
       final backCamera = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
@@ -99,12 +97,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
     try {
       final XFile file = await _cameraController!.takePicture();
       final Uint8List bytes = await file.readAsBytes();
+      if (!mounted) return;
       
       final nav = context.read<NavigationService>();
       final fusion = context.read<SensorFusionService>();
       
       final match = await ImageMatcherService.findBestMatch(bytes, nav.allNodes);
-      if (match != null) {
+      if (mounted && match != null) {
         fusion.updateVisual(match.node, match.confidence);
       }
     } catch (e) {
@@ -152,18 +151,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
     }
 
     // Use fused best estimate for route advancement
-    Node? bestNode = fusion.bestEstimateNode ?? pos.currentNode;
-    if (bestNode != null && nav.isNavigating) {
-      for (int i = nav.currentStepIndex; i < nav.currentRoute.length; i++) {
-        if (nav.currentRoute[i].toNodeId == bestNode.id) {
-          while (nav.currentStepIndex <= i &&
-              nav.currentStepIndex < nav.currentRoute.length) {
-            nav.advanceStep();
-          }
-          _speakCurrentInstruction();
-          break;
-        }
-      }
+    final match = fusion.bestEstimateNode;
+    if (match != null && nav.matchNextNode(match.id)) {
+      _onReachedNextNode();
     }
   }
 
@@ -199,10 +189,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
       }
     } catch (_) {}
 
+    if (!mounted) return;
     if (nav.hasArrived) {
       // Destination reached!
       await voice
-          .speak('You have arrived at ${widget.destination}. Congratulations!');
+          .speak('You may be near ${widget.destination}. Please verify your location.');
       try {
         bool? hasVibrator = await Vibration.hasVibrator();
         if (hasVibrator == true) {
@@ -258,8 +249,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   void _handleVoiceCommand(String command) async {
     final cmd = command.toLowerCase();
-    final nav = context.read<NavigationService>();
-    final voice = context.read<VoiceService>();
 
     if (cmd.contains('stop') || cmd.contains('cancel') || cmd.contains('exit')) {
       final shouldPop = await _showExitConfirmation();
@@ -412,7 +401,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
             const Icon(Icons.check_circle, color: Colors.green, size: 120),
             const SizedBox(height: 24),
             Text(
-              'You have arrived at\n${widget.destination}!',
+              'Estimated arrival\n${widget.destination}',
               style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
@@ -599,10 +588,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    context.read<NavigationService>().advanceStep();
+                  onPressed: nav.canSkip ? () {
+                    nav.advanceStep();
                     _speakCurrentInstruction();
-                  },
+                  } : null,
                   icon: const Icon(Icons.skip_next),
                   label: const Text('Skip', style: TextStyle(fontSize: 16)),
                   style: ElevatedButton.styleFrom(

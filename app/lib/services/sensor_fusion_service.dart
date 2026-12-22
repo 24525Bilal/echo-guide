@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../models/node.dart';
-import '../config/constants.dart';
 
 /// Fuses 3 positioning signals into a single best estimate:
 ///  1. Magnetic fingerprint matching (magnitude-based)
@@ -25,6 +24,7 @@ class SensorFusionService extends ChangeNotifier {
   DateTime? _lastVisualMatch;
 
   double _drX = 0, _drY = 0;
+  (double, double) get estimatedPosition => (_drX, _drY);
   DateTime? _lastStepTime;
 
   // Lost detection
@@ -97,7 +97,9 @@ class SensorFusionService extends ChangeNotifier {
 
     // ─── Pick best estimate ───
 
-    // Visual positioning is most reliable (immune to magnets)
+    bestEstimateNode = null;
+    bestConfidence = 0;
+    positionSource = 'none';
     if (visWeight > 0.3 && _visualNode != null) {
       bestEstimateNode = _visualNode;
       bestConfidence = _visualConfidence;
@@ -151,8 +153,7 @@ class SensorFusionService extends ChangeNotifier {
     if (bestEstimateNode == null) return null;
     if (bestEstimateNode!.expectedHeading == null) return null;
 
-    double diff =
-        (currentHeading - bestEstimateNode!.expectedHeading!).abs();
+    double diff = (currentHeading - bestEstimateNode!.expectedHeading!).abs();
     // Normalize to 0-180
     if (diff > 180) diff = 360 - diff;
 

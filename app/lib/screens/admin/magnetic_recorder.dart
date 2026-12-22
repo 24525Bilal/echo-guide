@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
@@ -331,7 +330,7 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
       ]);
 
       if (mounted) {
-        Navigator.pop(dialogContext);
+        if (dialogContext.mounted) Navigator.pop(dialogContext);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(

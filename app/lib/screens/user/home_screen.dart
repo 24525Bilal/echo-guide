@@ -1,3 +1,4 @@
+import '../../services/sensor_fusion_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
@@ -70,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _initServices() async {
     final voice = context.read<VoiceService>();
     await voice.initialize();
+    if (!mounted) return;
 
     final sensors = context.read<SensorService>();
     sensors.startSensors();
@@ -85,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
       debugPrint('Could not load buildings: $e');
     }
 
+    if (!mounted) return;
     if (_buildings.length == 1) {
       // Auto-select the only building
       try {
@@ -419,7 +422,6 @@ class _HomeScreenState extends State<HomeScreen> {
     
     // 2. Fallback
     currentPos ??= nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
-    currentPos ??= nav.findNearestEntrance();
 
     if (currentPos == null) {
       await voice.speak('I cannot determine your location.');
@@ -473,6 +475,15 @@ class _HomeScreenState extends State<HomeScreen> {
         await voice.speak('No buildings have been mapped yet.');
         return;
       }
+      if (_buildings.length > 1) {
+        if (!mounted) return;
+        setState(() {
+          _appState = _AppState.awaitingBuilding;
+          _statusText = 'Say a building name';
+        });
+        await voice.speak('Please select your building first.');
+        return;
+      }
       setState(() => _isLoadingMap = true);
       try {
         _selectedBuilding =
@@ -496,7 +507,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Find start node (try visual, then magnetic, then nearest entrance)
+    // Find start node (try visual, then magnetic)
+    if (!mounted) return;
     final sensors = context.read<SensorService>();
     
     Node? startNode;
@@ -515,14 +527,18 @@ class _HomeScreenState extends State<HomeScreen> {
     
     // 2. Fallbacks
     startNode ??= nav.findNodeByMagnetic(sensors.magX, sensors.magY, sensors.magZ);
-    startNode ??= nav.findNearestEntrance();
 
     if (startNode == null) {
       await voice.speak('Could not determine your starting location.');
       return;
     }
 
-    // Start navigation
+    if (!mounted) return;
+    if (startNode.id == destNode.id) {
+      await voice.speak('You may already be near ${destNode.name}. Please verify your location.');
+      return;
+    }
+    context.read<SensorFusionService>().reset();
     nav.startNavigation(startNode, destNode);
 
     if (nav.currentRoute.isEmpty) {
@@ -538,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => NavigationScreen(destination: destNode!.name),
+          builder: (_) => NavigationScreen(destination: destNode.name),
         ),
       );
     }

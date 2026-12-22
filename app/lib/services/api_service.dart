@@ -5,7 +5,6 @@ import '../models/building.dart';
 import '../config/constants.dart';
 
 /// Handles all HTTP communication with the Django backend
-/// Person B owns this file
 class ApiService {
   /// Get list of all buildings
   Future<List<Building>> getBuildings() async {
