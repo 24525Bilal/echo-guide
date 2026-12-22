@@ -73,7 +73,7 @@ class _FloorFormScreenState extends State<FloorFormScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final api = ApiService();
+      final api = ApiService.owner;
       if (widget.floor == null) {
         final floorId = await api.uploadFloorPlanBytes(
           widget.buildingId,

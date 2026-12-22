@@ -42,7 +42,7 @@ class _BuildingFormScreenState extends State<BuildingFormScreen> {
         'longitude': double.tryParse(_longController.text),
       };
 
-      final api = ApiService();
+      final api = ApiService.owner;
       if (widget.building == null) {
         final id = await api.createBuilding(data);
         if (mounted) {

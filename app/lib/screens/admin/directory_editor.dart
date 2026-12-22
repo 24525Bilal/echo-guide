@@ -11,7 +11,7 @@ class DirectoryEditor extends StatefulWidget {
 }
 
 class _DirectoryEditorState extends State<DirectoryEditor> {
-  final api = ApiService();
+  final api = ApiService.owner;
   late final Future<DirectoryFloor> ready = _load();
   final pins = <Place>[];
   bool listed = false, saving = false, dirty = false;

@@ -1,8 +1,20 @@
+import secrets
+import uuid
+
+from django.conf import settings
 from django.db import models
+
+
+def new_code():
+    return secrets.token_hex(5).upper()
 
 
 class Building(models.Model):
     """A building that has been mapped for indoor navigation"""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.PROTECT, related_name="buildings")
+    visitor_code = models.CharField(max_length=10, unique=True, default=new_code, editable=False)
+    voice_published = models.BooleanField(default=False)
     name = models.CharField(max_length=200)
     address = models.TextField(blank=True, default='')
     latitude = models.FloatField(null=True, blank=True)
@@ -20,6 +32,14 @@ class Floor(models.Model):
     floor_number = models.IntegerField(default=0)
     floor_name = models.CharField(max_length=100)
     floor_plan_image = models.ImageField(upload_to='floor_plans/', null=True, blank=True)
+    plan_revision = models.UUIDField(default=uuid.uuid4, editable=False)
+
+    @property
+    def plan_url(self):
+        if self.floor_plan_image:
+            return f"/api/floors/{self.pk}/plan/{self.plan_revision}/"
+        return None
+
     directory_places = models.JSONField(default=list, blank=True)
     directory_listed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

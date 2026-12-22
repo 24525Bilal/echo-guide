@@ -1,13 +1,20 @@
 import os
+import secrets
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'echo-guide-hackathon-secret-key-change-in-production'
-
-DEBUG = True
-
-ALLOWED_HOSTS = ['*']  # Allow all for hackathon demo
+# Local sessions expire when the development server restarts.
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or (secrets.token_urlsafe(64) if DEBUG else "")
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,10.0.2.2,testserver").split(",")
+SIMPLE_JWT = {"ACCESS_TOKEN_LIFETIME": timedelta(hours=1)}
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + name}
+    for name in ("MinimumLengthValidator", "CommonPasswordValidator",
+                 "NumericPasswordValidator", "UserAttributeSimilarityValidator")
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -71,12 +78,12 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',  # Open for hackathon demo
+        'rest_framework.permissions.IsAuthenticated',
     ],
 }
 
 # CORS — allow Flutter app to connect
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 
 # Static files
 STATIC_URL = 'static/'

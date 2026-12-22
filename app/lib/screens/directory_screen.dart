@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'building_code.dart';
 import '../models/directory.dart';
 import '../services/api_service.dart';
 
@@ -91,6 +92,9 @@ class PlanView extends StatelessWidget {
                       child:
                           CustomPaint(painter: _SamplePlan(places, selected))))
                   : Image.network(url,
+                      headers: onAdd == null
+                          ? null
+                          : ApiService.owner.planHeaders(url),
                       width: double.infinity,
                       fit: BoxFit.fitWidth,
                       frameBuilder: (context, child, index, sync) => index ==
@@ -323,9 +327,33 @@ class _VenuePicker extends StatefulWidget {
 
 class _VenuePickerState extends State<_VenuePicker> {
   final api = ApiService();
-  late final buildings = api.getBuildings().timeout(const Duration(seconds: 8));
+  late final buildings =
+      api.visitorBuildings().timeout(const Duration(seconds: 8));
   String? notice;
   bool busy = false;
+
+  Future<void> findCode() async {
+    final code = await Navigator.push<String>(
+        context, MaterialPageRoute(builder: (_) => const BuildingReader()));
+    if (!mounted || code == null) return;
+    setState(() {
+      busy = true;
+      notice = null;
+    });
+    try {
+      final matches = await api.visitorBuildings(code: code);
+      if (!mounted) return;
+      if (matches.length == 1) {
+        await open(matches.single.id, matches.single.name);
+        return;
+      }
+      notice =
+          'No listed floor matches that code. Check the sign or ask staff.';
+    } catch (_) {
+      notice = 'Could not check the building code. Try again when connected.';
+    }
+    if (mounted) setState(() => busy = false);
+  }
 
   Future<void> open(int id, String name) async {
     setState(() {
@@ -354,8 +382,13 @@ class _VenuePickerState extends State<_VenuePicker> {
               children: [
             Text('Choose a building',
                 style: Theme.of(context).textTheme.headlineSmall),
+            ListTile(
+                leading: const Icon(Icons.qr_code_scanner),
+                title: const Text('Scan or enter a code'),
+                onTap: busy ? null : findCode),
             if (busy) const LinearProgressIndicator(),
-            if (notice != null) Text(notice!),
+            if (notice != null)
+              Semantics(liveRegion: true, child: Text(notice!)),
             for (final v in examples)
               ListTile(
                   title: Text(v.name),

@@ -15,6 +15,7 @@ class Command(BaseCommand):
 
         building = Building.objects.create(
             name=name,
+            voice_published=True,
             address='123 University Road, Bangalore',
             latitude=12.9716,
             longitude=77.5946,

@@ -2,6 +2,18 @@
 
 **Status: planned.** No field results have been collected. The first session is an observation exercise. A guide leads the trip and an observer compares the app's instructions with the actual route. The app must not direct anyone's movement.
 
+## Seated Android accessibility check
+
+Run this before walking a route. Use a test phone with TalkBack and a fictional building. Record the device, Android and TalkBack versions, text size, build number and pass or fail for each step. Repeat at the largest supported text size.
+
+1. Starting at Home, swipe through the controls. Check that the mapper, building picker, voice navigation and demo have distinct names. Double-tap to enter a screen and use Back to return.
+2. In the building picker, enter a printed code without granting camera access. Check that TalkBack announces an invalid code and that you can correct it. With a second device displaying the QR, repeat using the camera.
+3. Search Cedar Hospital for “heart”. Confirm that the department and floor can be identified from the list without reading the plan. Confirm that clearing the search restores the list.
+4. In the offline demo, simulate signal loss. Check that the pause and resume controls can be found without vision. Reject arrival once, then confirm. Note any repeated or interrupted announcements.
+5. With a guide present, check whether **Stop listening**, **Repeat** and **Cancel** work while TalkBack is speaking. Stop if spoken instructions overlap or a control cannot be reached.
+
+Record focus order, the exact announcement and what you expected in [issue #8](https://github.com/24525Bilal/echo-guide/issues/8). Leave untested steps marked pending.
+
 ## Before the session
 
 Get permission to use the floor and record any map data. Explain what the phone captures, who can access it and when it will be deleted. Get consent from everyone involved. Keep personal identifiers, real plans, recordings and precise locations out of the public repository.

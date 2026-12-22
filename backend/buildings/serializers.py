@@ -1,3 +1,5 @@
+import uuid
+
 from rest_framework import serializers
 from .models import Building, Floor, Node, Edge
 
@@ -15,6 +17,24 @@ class NodeSerializer(serializers.ModelSerializer):
 
 
 class EdgeSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            stops = Node.objects.filter(floor__building__owner=request.user)
+            fields["from_node"].queryset = stops
+            fields["to_node"].queryset = stops
+        return fields
+
+    def validate(self, attrs):
+        start = attrs.get("from_node") or self.instance.from_node
+        end = attrs.get("to_node") or self.instance.to_node
+        building = start.floor.building
+        if (building.owner_id != self.context["request"].user.pk
+                or end.floor.building_id != building.pk):
+            raise serializers.ValidationError("Both stops must belong to the same building you own.")
+        return attrs
+
     class Meta:
         model = Edge
         fields = ['id', 'from_node', 'to_node', 'distance_meters',
@@ -34,6 +54,7 @@ class DirectoryPlaceSerializer(serializers.Serializer):
 
 
 class DirectoryFloorSerializer(serializers.ModelSerializer):
+    floor_plan_image = serializers.ReadOnlyField(source="plan_url")
     directory_places = DirectoryPlaceSerializer(many=True, max_length=500)
     directory_listed = serializers.BooleanField(required=True)
 
@@ -52,6 +73,11 @@ class DirectoryFloorSerializer(serializers.ModelSerializer):
 
 
 class FloorDetailSerializer(serializers.ModelSerializer):
+    floor_plan_image = serializers.ImageField(required=False, allow_null=True, write_only=True)
+
+    def to_representation(self, instance):
+        return {**super().to_representation(instance), "floor_plan_image": instance.plan_url}
+
     nodes = NodeSerializer(many=True, read_only=True)
     edges = serializers.SerializerMethodField()
 
@@ -62,17 +88,18 @@ class FloorDetailSerializer(serializers.ModelSerializer):
     def get_edges(self, obj):
         node_ids = obj.nodes.values_list('id', flat=True)
         edges = Edge.objects.filter(from_node_id__in=node_ids)
-        return EdgeSerializer(edges, many=True).data
+        return EdgeSerializer(edges.filter(to_node__floor__building_id=obj.building_id), many=True).data
 
     def update(self, instance, validated_data):
         if "floor_plan_image" in validated_data:
             # A replacement image no longer has the same pin coordinates.
-            validated_data.update(directory_listed=False, directory_places=[])
+            validated_data.update(plan_revision=uuid.uuid4(), directory_listed=False, directory_places=[])
         return super().update(instance, validated_data)
 
 
 class FloorSummarySerializer(serializers.ModelSerializer):
-    """Lightweight floor serializer for building list — includes node/edge count"""
+    floor_plan_image = serializers.ReadOnlyField(source="plan_url")
+
     node_count = serializers.IntegerField(source='nodes.count', read_only=True)
 
     class Meta:
@@ -86,7 +113,7 @@ class BuildingListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Building
-        fields = ['id', 'name', 'address', 'latitude', 'longitude', 'floor_count', 'floors']
+        fields = ['id', 'name', 'address', 'latitude', 'longitude', 'visitor_code', 'voice_published', 'floor_count', 'floors']
 
 
 class BuildingMapSerializer(serializers.ModelSerializer):
@@ -95,4 +122,21 @@ class BuildingMapSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Building
-        fields = ['id', 'name', 'address', 'latitude', 'longitude', 'floors']
+        fields = ['id', 'name', 'address', 'latitude', 'longitude', 'visitor_code', 'voice_published', 'floors']
+
+
+class PublicBuildingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Building
+        fields = ["id", "name", "address"]
+
+
+class VoiceMapSerializer(BuildingMapSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data.pop("visitor_code", None)
+        for floor in data["floors"]:
+            floor.pop("floor_plan_image", None)
+            for node in floor["nodes"]:
+                node.pop("image_paths", None)
+        return data

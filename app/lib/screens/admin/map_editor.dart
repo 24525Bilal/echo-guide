@@ -470,7 +470,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
 
     setState(() => _isSaving = true);
     try {
-      final api = ApiService();
+      final api = ApiService.owner;
 
       // Keep server IDs stable so edits preserve fingerprints and cross-floor links.
       final additions = _temporaryNodes
@@ -666,7 +666,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
           width: double.infinity, height: double.infinity, fit: BoxFit.contain);
     }
     if (widget.floor.floorPlanUrl != null) {
-      return Image.network(widget.floor.floorPlanUrl!,
+      return Image.network(widget.floor.floorPlanUrl!, headers: ApiService.owner.planHeaders(widget.floor.floorPlanUrl!),
           width: double.infinity, height: double.infinity, fit: BoxFit.contain);
     }
     return Container(

@@ -1,21 +1,30 @@
 from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
 
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from rest_framework.test import APIClient
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 
 from .models import Building, Edge
 
 
 class DemoMapTests(TestCase):
     def setUp(self):
+        self.client = APIClient()
+        self.owner = get_user_model().objects.create_user("mapper")
+        self.client.force_authenticate(self.owner)
         self.original = Building.objects.create(name="Community map")
         call_command("seed_data", stdout=StringIO())
         self.demo = Building.objects.get(name="Tech College - Main Block")
+
+        self.demo.owner = self.owner
+        self.demo.save()
 
     def test_repeat_seed_preserves_existing_maps_and_edits(self):
         self.demo.floors.filter(floor_number=0).update(floor_name="Edited")
@@ -67,7 +76,10 @@ class DirectoryTests(TestCase):
         media = self.enterContext(TemporaryDirectory())
         self.enterContext(self.settings(MEDIA_ROOT=media))
         self.client = APIClient()
-        building = Building.objects.create(name="Hospital")
+        self.owner = get_user_model().objects.create_user("mapper")
+        self.client.force_authenticate(self.owner)
+        building = Building.objects.create(name="Hospital", owner=self.owner)
+        self.building = building
         self.listing = f"/api/buildings/{building.pk}/directory/"
         response = self.client.post(
             f"/api/buildings/{building.pk}/floors/",
@@ -104,3 +116,99 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 400)
         self.data["directory_places"] = []
         self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 400)
+
+    def test_publication_controls_discovery_and_image_access(self):
+        public = APIClient()
+        url = self.data["floor_plan_image"]
+        lookup = "/api/buildings/?directory=1&code=" + self.building.visitor_code
+        self.assertEqual(public.get(url).status_code, 404)
+        self.assertEqual(public.get(lookup).json(), [])
+        self.assertEqual(public.get(self.edit).status_code, 401)
+        self.data["directory_listed"] = True
+        self.client.put(self.edit, self.data, format="json")
+        self.assertEqual(public.get(lookup).json(), [
+            {"id": self.building.pk, "name": "Hospital", "address": ""}
+        ])
+        self.assertEqual(public.get(self.listing).json(), [self.data])
+        response = public.get(url)
+        response.close()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(public.get("/api/buildings/").json(), [])
+        self.data["directory_listed"] = False
+        self.client.put(self.edit, self.data, format="json")
+        self.assertEqual(public.get(url).status_code, 404)
+        self.assertEqual(public.get(lookup).json(), [])
+
+    def test_other_mapper_cannot_update_or_read_a_draft(self):
+        other = APIClient()
+        other.force_authenticate(get_user_model().objects.create_user("second"))
+        self.assertEqual(other.get("/api/buildings/").json(), [])
+        self.assertEqual(other.get(self.data["floor_plan_image"]).status_code, 404)
+        self.assertEqual(other.put(self.edit, self.data, format="json").status_code, 404)
+        self.assertEqual(other.delete(self.floor).status_code, 404)
+        self.assertEqual(other.post(f"/api/buildings/{self.building.id}/floors/",
+                                    {"floor_name": "Test"}).status_code, 404)
+
+
+class OwnerTests(TestCase):
+    def test_registration_login_and_publication(self):
+        client = APIClient()
+        self.assertEqual(client.post("/api/buildings/", {"name": "Hall"}).status_code, 401)
+        account = {"username": "testowner", "password": "A local sample for tests 452"}
+        result = client.post("/api/auth/register/", {**account, "role": "admin"})
+        self.assertEqual(result.status_code, 201)
+        self.assertEqual(result.json()["role"], "volunteer")
+        token = client.post("/api/auth/login/", account).json()["access"]
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + token)
+        created = client.post("/api/buildings/", {"name": "Hall"}).json()
+        url = f"/api/buildings/{created['id']}/"
+        visitor = APIClient()
+        self.assertEqual(visitor.get(url + "map/").status_code, 404)
+        client.patch(url, {"voice_published": True}, format="json")
+        self.assertEqual(visitor.get(url + "map/").status_code, 200)
+        client.patch(url, {"voice_published": False}, format="json")
+        self.assertEqual(visitor.get(url + "map/").status_code, 404)
+
+    def test_batch_changes_and_connections_stay_in_one_building(self):
+        client = APIClient()
+        user = get_user_model().objects.create_user("owner")
+        client.force_authenticate(user)
+        call_command("seed_data", stdout=StringIO())
+        edge = Edge.objects.first()
+        building = Building.objects.create(name="Owned", owner=user)
+        floor = building.floors.create(floor_name="Lobby")
+        node = floor.nodes.create(name="Desk", node_type="shop", x_position=0, y_position=0)
+        batch = [{"id": node.id, "name": "Moved"}, {"id": edge.from_node_id, "name": "Other"}]
+        result = client.post(f"/api/floors/{floor.id}/nodes/batch-update/", batch, format="json")
+        self.assertEqual(result.status_code, 404)
+        node.refresh_from_db()
+        self.assertEqual(node.name, "Desk")
+        result = client.post("/api/edges/", {
+            "from_node": node.pk, "to_node": edge.from_node_id, "distance_steps": 2,
+            "distance_meters": 1, "direction": "left", "instruction": "Left",
+        })
+        self.assertEqual(result.status_code, 400)
+
+
+class UpgradeTests(TransactionTestCase):
+    def test_old_maps_are_retained_for_owner_review(self):
+        before = [("buildings", "0004_visitor_directory")]
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        executor.migrate(before)
+        try:
+            apps = executor.loader.project_state(before).apps
+            old = apps.get_model("buildings", "Building")
+            old.objects.create(name="Shop")
+            hospital = old.objects.create(name="Hospital")
+            pins = [{"name": "Lab", "x": .5, "y": .6}]
+            hospital.floors.create(floor_name="Lobby", directory_listed=True, directory_places=pins)
+        finally:
+            MigrationExecutor(connection).migrate(latest)
+        buildings = Building.objects.all()
+        self.assertEqual(len(set(buildings.values_list("visitor_code", flat=True))), 2)
+        self.assertFalse(buildings.filter(voice_published=True).exists())
+        floor = buildings.get(name="Hospital").floors.get()
+        self.assertFalse(floor.directory_listed)
+        self.assertEqual(floor.directory_places, pins)
+        self.assertIsNone(floor.building.owner_id)
