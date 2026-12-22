@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'screens/user/home_screen.dart';
-import 'screens/admin/admin_home_screen.dart';
+import 'user/home_screen.dart';
+import 'admin/admin_home_screen.dart';
 
 /// First screen — choose User Mode or Admin Mode
 class ModeSelectionScreen extends StatelessWidget {
@@ -15,7 +15,11 @@ class ModeSelectionScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.explore, size: 80, color: Color(0xFF4FC3F7)),
+              Semantics(
+                label: 'Echo Guide logo',
+                excludeSemantics: true,
+                child: const Icon(Icons.explore, size: 80, color: Color(0xFF4FC3F7)),
+              ),
               const SizedBox(height: 16),
               Text(
                 'Echo Guide',

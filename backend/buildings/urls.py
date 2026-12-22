@@ -20,4 +20,7 @@ urlpatterns = [
     path('floors/<int:floor_pk>/nodes/',
          NodeViewSet.as_view({'get': 'list', 'post': 'create'}),
          name='floor-nodes'),
+    path('floors/<int:floor_pk>/nodes/batch-update/',
+         NodeViewSet.as_view({'post': 'batch_update'}),
+         name='floor-nodes-batch-update'),
 ]
