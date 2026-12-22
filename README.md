@@ -92,6 +92,8 @@ See the `docs/` folder for detailed guides:
 
 ---
 
+This project was built for Innovate 2.0 2026.
+
 ## License
 
-This project was built for Innovate 2.0 2026.
+Echo Guide is licensed under the [MIT License](LICENSE).
