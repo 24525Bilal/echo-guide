@@ -60,7 +60,7 @@ class Node(models.Model):
     mag_variance = models.FloatField(null=True, blank=True)    # How stable the reading is
     mag_std_dev = models.FloatField(null=True, blank=True)     # Standard deviation of magnitude samples
 
-    # Visual positioning (from friend's app)
+    # Visual features recorded at this waypoint.
     image_paths = models.JSONField(default=list, blank=True)
     feature_descriptors = models.JSONField(default=list, blank=True)
     expected_heading = models.FloatField(null=True, blank=True)

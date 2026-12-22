@@ -5,9 +5,6 @@ import '../models/node.dart';
 
 /// Visual positioning service — extracts color/edge features from camera frames
 /// and matches against stored node reference images using cosine similarity.
-///
-/// Ported from friend's indoor_nav app and adapted for Echo Guide.
-/// This is IMMUNE to magnetic interference (magnets, metal, elevators).
 class ImageMatcherService {
   /// Extract a 65-element feature vector from an image:
   /// - 16 bins × 3 channels (R,G,B) = 48 color histogram values

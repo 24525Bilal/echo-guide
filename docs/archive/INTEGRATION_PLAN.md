@@ -1,10 +1,8 @@
 # Integration Plan: Visual Positioning + Offline Maps for Echo Guide
 
-## Analysis of Friend's App (inoor_navv.md)
+## Positioning options considered during planning
 
-### What It Does Differently (and Better)
-
-| Feature | Our App (Echo Guide) | Friend's App (indoor_nav) |
+| Feature | Initial approach | Alternative approach |
 |---|---|---|
 | **Position Detection** | Magnetic fingerprint (magnitude) | **Camera-based image matching** |
 | **How It Works** | Compares magnetometer √(x²+y²+z²) to stored fingerprints | Takes photo → extracts color histogram + edge features → cosine similarity match against stored node photos |
@@ -36,10 +34,10 @@
 
 ## Integration Plan
 
-### Phase 1: Add Image-Based Positioning (from friend's app)
+### Phase 1: Add Image-Based Positioning
 
 #### 1.1 Add ImageMatcherService to Echo Guide
-Port the `image_matcher_service.dart` — it extracts a 65-element feature vector:
+The image matcher extracts a 65-element feature vector:
 - 16 bins × 3 channels (R, G, B) = 48 color histogram features
 - 16 bins gray histogram = 16 features  
 - 1 edge density feature
@@ -112,7 +110,7 @@ class FusedPosition {
 
 ### Phase 3: Offline Map Storage (SQLite)
 
-Port the `database_service.dart` from friend's app. Store entire building maps locally.
+Store entire building maps locally in SQLite.
 
 ```dart
 // New: lib/services/offline_storage_service.dart
@@ -149,7 +147,7 @@ class OfflineStorageService {
 2. Next time → **load from SQLite** (instant) → optionally sync with API for updates
 3. No internet? → **still works** from cached data
 
-### Phase 4: Enhanced Navigation Features (from friend's app)
+### Phase 4: Navigation Features
 
 #### 4.1 Lost Detection
 If no position match (magnetic OR visual) for >15 seconds:
@@ -165,7 +163,7 @@ TtsService.speak("Compass check: You may be facing the wrong way. Turn around.")
 ```
 
 #### 4.3 Split-Distance Instructions
-Instead of "Walk straight for 15 steps", use friend's model:
+Split the instruction into the steps before and after a turn.
 - `stepsToTurn`: Steps BEFORE the turn
 - `stepsAfterTurn`: Steps AFTER the turn
 - Generates: "Walk 10 steps, turn left, then walk 5 steps"

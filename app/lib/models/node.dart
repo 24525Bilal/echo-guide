@@ -20,7 +20,7 @@ class Node {
   final double? magVariance; // How stable the reading was during recording
   final double? magStdDev; // Standard deviation of magnitude samples
 
-  // Visual positioning (camera-based, from friend's indoor_nav app)
+  // Visual features recorded at this waypoint.
   final List<double> featureDescriptors; // 65-element color/edge feature vector
   final List<String> imagePaths;         // Paths to reference photos at this node
   final double? expectedHeading;         // Compass heading when facing this node
