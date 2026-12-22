@@ -11,43 +11,24 @@ class AdminHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Building mapper'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Map a building',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Start with a floor plan you have permission to use.',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
+            Text('Set up a building',
+                style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.blue.withAlpha(30),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.withAlpha(60)),
-              ),
-              child: const Text(
-                'Add a floor, calibrate its scale and place landmarks. Connect them with paths, then record the readings at each stop.',
-                style: TextStyle(fontSize: 16, color: Colors.white70),
-              ),
-            ),
+            const Text(
+                'Upload an approved plan for each floor. Open Visitor directory to label places and list a floor for visitors.'),
             const SizedBox(height: 24),
-
-            // Create new building
             _AdminCard(
               icon: Icons.add_location_alt,
               title: 'New Building',
               subtitle: 'Create a building and start adding floors',
-              color: Colors.green,
+              color: const Color(0xff00675d),
               onTap: () async {
                 final buildingId = await Navigator.push<int>(
                   context,
@@ -63,12 +44,11 @@ class AdminHomeScreen extends StatelessWidget {
               },
             ),
             const SizedBox(height: 12),
-
             _AdminCard(
               icon: Icons.edit_location_alt,
               title: 'Manage Buildings',
-              subtitle: 'Add floors, place nodes, draw paths, record data',
-              color: const Color(0xFF4FC3F7),
+              subtitle: 'Edit floors, visitor maps and routes',
+              color: const Color(0xff00675d),
               onTap: () {
                 Navigator.push(
                     context,
@@ -95,21 +75,22 @@ class _AdminCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.color = const Color(0xFF4FC3F7),
+    this.color = const Color(0xff00675d),
   });
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: const Color(0xFF1E1E2E),
+      color: const Color(0xfff6f8f7),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
-        leading: Icon(icon, size: 36, color: color),
+        leading: Icon(icon, size: 26, color: color),
         title: Text(title,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: const TextStyle(color: Colors.grey)),
-        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        subtitle:
+            Text(subtitle, style: const TextStyle(color: Color(0xff526966))),
+        trailing: const Icon(Icons.chevron_right, color: Color(0xff526966)),
         onTap: onTap,
       ),
     );

@@ -2,6 +2,18 @@
 
 Start with a fictional floor plan and a [local Django server](development.md). To practice, draw an entrance, a lobby and a reception desk. Leave space between the labels. Don't upload a real plan, camera image or location record to a public issue.
 
+## Make a searchable floor plan
+
+1. Tap the building icon at the top right of the home screen. Choose **New Building**, save it and open it under **Manage Buildings**.
+2. Choose **Add Floor**, enter the floor name and number and upload a plan from the gallery. Use a fictional image on the development server.
+3. Expand the floor and open **Visitor directory**. Tap the plan at the pharmacy counter. Enter “Pharmacy” and add search terms such as “prescriptions” and “medicine”. Tap **Done**.
+4. Tap a pin to edit its name. To move it, use the move button next to the place in the list, then tap its new position.
+5. Turn on **List this floor for visitors** and choose **Save directory**. From the home screen, tap **Choose a building**, select your building and search for “medicine”. Check the pin against the plan. Pinch to zoom.
+
+Leaving the switch off saves a draft. Replacing the plan removes the directory pins and unlists the floor. The listing switch controls discoverability only. The development API allows unauthenticated reads and changes, so keep it local.
+
+You can stop here for a visual directory. To support spoken directions, continue with the route editor.
+
 ## Set the scale
 
 1. Choose **Building mapper**, then **New Building**. Give the building a distinct name. In **Manage Buildings**, open it and choose **Add Floor**.

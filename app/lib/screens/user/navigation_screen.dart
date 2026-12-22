@@ -301,7 +301,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                           ? Icons.check_circle_outline
                           : Icons.route,
               size: 68,
-              color: const Color(0xff88f3ce)),
+              color: const Color(0xff00675d)),
           const SizedBox(height: 20),
           Semantics(
               header: true,

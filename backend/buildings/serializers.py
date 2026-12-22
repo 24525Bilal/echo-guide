@@ -21,6 +21,36 @@ class EdgeSerializer(serializers.ModelSerializer):
                   'distance_steps', 'direction', 'instruction', 'is_accessible']
 
 
+class DirectoryPlaceSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    keywords = serializers.CharField(max_length=200, allow_blank=True, default="")
+    x = serializers.FloatField(min_value=0, max_value=1)
+    y = serializers.FloatField(min_value=0, max_value=1)
+
+    def validate(self, attrs):
+        if not all(0 <= attrs[key] <= 1 for key in ("x", "y")):
+            raise serializers.ValidationError("Select a point inside the plan.")
+        return attrs
+
+
+class DirectoryFloorSerializer(serializers.ModelSerializer):
+    directory_places = DirectoryPlaceSerializer(many=True, max_length=500)
+    directory_listed = serializers.BooleanField(required=True)
+
+    class Meta:
+        model = Floor
+        fields = ["id", "floor_number", "floor_name", "floor_plan_image",
+                  "directory_places", "directory_listed"]
+        read_only_fields = ["floor_number", "floor_name", "floor_plan_image"]
+
+    def validate(self, attrs):
+        if not self.instance.floor_plan_image:
+            raise serializers.ValidationError("Upload a floor plan first.")
+        if attrs.get("directory_listed") and not attrs.get("directory_places"):
+            raise serializers.ValidationError("Add a place before listing the floor.")
+        return attrs
+
+
 class FloorDetailSerializer(serializers.ModelSerializer):
     nodes = NodeSerializer(many=True, read_only=True)
     edges = serializers.SerializerMethodField()
@@ -33,6 +63,12 @@ class FloorDetailSerializer(serializers.ModelSerializer):
         node_ids = obj.nodes.values_list('id', flat=True)
         edges = Edge.objects.filter(from_node_id__in=node_ids)
         return EdgeSerializer(edges, many=True).data
+
+    def update(self, instance, validated_data):
+        if "floor_plan_image" in validated_data:
+            # A replacement image no longer has the same pin coordinates.
+            validated_data.update(directory_listed=False, directory_places=[])
+        return super().update(instance, validated_data)
 
 
 class FloorSummarySerializer(serializers.ModelSerializer):

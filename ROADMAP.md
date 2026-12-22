@@ -4,7 +4,9 @@ The [board](https://github.com/users/24525Bilal/projects/2) tracks the [v0.1.0 m
 
 ## What you can test now
 
-Choose a destination on either floor. Try the same trip with and without stairs. The route engine ignores paths marked inaccessible when step-free routing is on. The map still needs someone to verify those flags.
+Try searching for “heart” in Cedar Hospital or “phones” in Market Hall. [Add a directory](docs/mapping.md) to a fictional building and check its pins in portrait and landscape.
+
+In the offline route demo, choose a destination on either floor. Try the same trip with and without stairs. The route engine ignores paths marked inaccessible when step-free routing is on. The map still needs someone to verify those flags.
 
 In the lobby, choose **Simulate signal loss**. Guidance should pause until you choose a known location. At Reception, reject the arrival prompt and check that the app lets you recover. Counting steps alone can no longer finish the trip.
 

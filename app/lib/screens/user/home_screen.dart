@@ -592,7 +592,7 @@ class _HomeScreenState extends State<HomeScreen> {
         body: SafeArea(
             child: ListView(padding: const EdgeInsets.all(24), children: [
           Text(_selectedBuilding?.name ?? 'Choose a building',
-              style: const TextStyle(fontSize: 19, color: Color(0xff88f3ce))),
+              style: const TextStyle(fontSize: 19, color: Color(0xff00675d))),
           const SizedBox(height: 24),
           Semantics(
               liveRegion: true,

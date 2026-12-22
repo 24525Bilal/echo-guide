@@ -275,19 +275,19 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Raw Values (orientation-dependent)',
-                        style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        style: TextStyle(fontSize: 11, color: Color(0xff526966))),
                     Text(
                         'X: ${x.toStringAsFixed(2)}  Y: ${y.toStringAsFixed(2)}  Z: ${z.toStringAsFixed(2)}',
                         style: const TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 12,
-                            color: Colors.grey)),
+                            color: Color(0xff526966))),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
               Text('Samples: ${_readings.length}',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  style: const TextStyle(color: Color(0xff526966), fontSize: 12)),
             ],
           ),
         ),
@@ -356,7 +356,7 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Magnetic Recorder'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -368,28 +368,28 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1E2E),
+                color: const Color(0xfff6f8f7),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
                 children: [
                   const Text('📡 Live Magnetic Sensor',
-                      style: TextStyle(fontSize: 14, color: Colors.grey)),
+                      style: TextStyle(fontSize: 14, color: Color(0xff526966))),
                   const SizedBox(height: 8),
                   Text('${_liveMag.toStringAsFixed(1)} μT',
                       style: const TextStyle(
                           fontSize: 36,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF4FC3F7))),
+                          color: Color(0xff00675d))),
                   const Text('Magnitude (rotation-invariant)',
-                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      style: TextStyle(fontSize: 11, color: Color(0xff526966))),
                   const SizedBox(height: 8),
                   Text(
                       'Raw: X=${_liveX.toStringAsFixed(1)}  Y=${_liveY.toStringAsFixed(1)}  Z=${_liveZ.toStringAsFixed(1)}',
                       style: const TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
-                          color: Colors.grey)),
+                          color: Color(0xff526966))),
                 ],
               ),
             ),
@@ -492,8 +492,8 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
               Container(
                 height: 100,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: Colors.grey.shade900, borderRadius: BorderRadius.circular(12)),
-                child: const Text('Camera unavailable', style: TextStyle(color: Colors.grey)),
+                decoration: BoxDecoration(color: const Color(0xffe5ece9), borderRadius: BorderRadius.circular(12)),
+                child: const Text('Camera unavailable', style: TextStyle(color: Color(0xff526966))),
               ),
 
             const SizedBox(height: 16),
@@ -514,7 +514,7 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
                         fontSize: 70,
                         fontWeight: FontWeight.bold,
                         color:
-                            _isRecording ? Colors.red : const Color(0xFF4FC3F7),
+                            _isRecording ? Colors.red : const Color(0xff00675d),
                       ),
                     ),
                     Text(
@@ -531,7 +531,7 @@ class _MagneticRecorderScreenState extends State<MagneticRecorderScreen> {
             const Text(
               'Stand at the node.\nHold phone still. The magnitude fingerprint\nis independent of phone orientation.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(color: Color(0xff526966), fontSize: 12),
             ),
             const SizedBox(height: 12),
 
