@@ -17,9 +17,10 @@ From `app/` run
 flutter pub get --enforce-lockfile
 flutter analyze --no-fatal-infos
 flutter test
+flutter build apk --debug --no-pub
 ```
 
-Format edited Dart files with `dart format`. CI fails on warnings and errors. Existing deprecation notices are informational.
+The last command requires an Android SDK and JDK 21 as configured in CI. Format edited Dart files with `dart format`. CI fails on warnings and errors. Existing deprecation notices are informational.
 
 ### Django
 
