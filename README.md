@@ -1,12 +1,16 @@
 # Echo Guide
 
-Echo Guide is an experimental indoor navigation app for blind and low-vision people. It combines a building map with spoken directions, step counting, magnetic measurements and visual matching. Contributors can edit maps in Flutter and share them through a Django API.
+Echo Guide gives spoken directions inside mapped buildings. We're building it for blind and low-vision people. You can try it on a short route from a college entrance to the reception desk.
 
-**Pre-alpha.** Position estimates can be wrong. Step counts can finish a route before you reach the destination. Obstacle detection and independent arrival verification are not available. Use the seated demo for evaluation. Do not rely on Echo Guide for independent travel.
+The hard part is knowing when to say “turn left.” The app counts steps and compares camera images and magnetic readings with observations recorded along the route. If the step count is off, it can announce a turn too early or miss it entirely.
 
-## Try a route in five minutes
+**Echo Guide is a prototype.** It can't detect obstacles or verify that you've arrived. Please don't rely on it for independent travel.
 
-With Flutter 3.50.3 and an Android emulator or connected device, run these commands from a checkout of this branch.
+## Try the demo
+
+The demo follows a 25-step route on a [sample college map](app/assets/demo.json). You can try it while seated, without setting up a server or granting camera access.
+
+With Flutter 3.50.3 and an Android device or emulator ready, run the following from the repository root.
 
 ```sh
 cd app
@@ -14,29 +18,16 @@ flutter pub get
 flutter run
 ```
 
-Choose **Try offline demo**. The bundled two-floor map comes from the Django sample building. No account, server, camera or sensor readings are needed for the simulation.
+Choose **Try offline demo**. Tap **Simulate one step** to see the count change. Then tap **Simulate waypoint** to reach Ground Lobby. You should get a left turn and ten more steps to Reception. Tap **Simulate waypoint** again to finish.
 
-1. Select **Simulate one step** to reduce the remaining distance from 25 steps to 24.
-2. Select **Simulate waypoint** to reach Ground Lobby. The next instruction turns left toward Reception.
-3. Select **Simulate waypoint** again to finish, then **Restart demo** to return to Main Entrance.
+If you don't have a device handy, `flutter test test/demo_screen_test.dart` runs the same trip from the start screen.
 
-Without a device, run `flutter test` from `app/` to exercise the same flow.
+## Working on Echo Guide
 
-## Explore the project
+The demo and live navigation share the [routing code](app/lib/services/navigation_service.dart). The demo supplies the steps and location matches, so you can reproduce a missed turn without walking the route.
 
-| Area | Start here |
-| --- | --- |
-| Route planning and progress | [Navigation service](app/lib/services/navigation_service.dart) and [tests](app/test/navigation_service_test.dart) |
-| Offline simulation | [Demo screen](app/lib/screens/demo_screen.dart) and [sample map](app/assets/demo.json) |
-| Voice commands and estimated position | [User screens](app/lib/screens/user) and [services](app/lib/services) |
-| Map editing and recording | [Admin screens](app/lib/screens/admin) |
-| Building API and migrations | [Django buildings app](backend/buildings) |
-| Run the API and understand map data | [Development guide](docs/development.md) |
+To edit a building, [run the Django API](docs/development.md) and choose **Admin Mode**. **User Mode** loads the map and listens for a destination. The sample map is fictional and won't tell you where you are in a real building.
 
-**User Mode** uses experimental positioning and speech. **Admin Mode** includes map editing and fingerprint recording. Both use a configured backend. The sample building illustrates the map format. Its synthetic data cannot locate you in a real building.
+See [Contributing](CONTRIBUTING.md) for tests and bug reports, or read [what we're working on](ROADMAP.md).
 
-## Contribute
-
-Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](ROADMAP.md). We welcome accessibility feedback, test cases and documentation improvements alongside code. Read the [community guidelines](CODE_OF_CONDUCT.md) and [reporting policy](SECURITY.md) before sharing recordings or location details.
-
-Echo Guide began at Innovate 2.0 2026. The project is distributed under the [MIT License](LICENSE).
+Echo Guide started at Innovate 2.0 in 2026. [MIT license](LICENSE).

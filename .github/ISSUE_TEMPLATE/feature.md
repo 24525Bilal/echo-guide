@@ -1,11 +1,12 @@
 ---
 name: Feature request
-about: Propose an improvement to mapping, navigation or the contributor experience
+about: Suggest a change to the app or mapping tools
 ---
 
-## Who needs this and what are they trying to do?
+## What are you trying to do?
 
-## What would change?
+<!-- An example from a route or a map you're editing helps. Use fictional place names. -->
 
-## How could we check that it works?
-Describe a test using a fictional building. Include voice or screen reader behavior where relevant.
+## What would make that easier?
+
+<!-- If the app should say something different, what would you want to hear? -->

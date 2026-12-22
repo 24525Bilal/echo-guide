@@ -1,7 +1,9 @@
 # Community guidelines
 
-Make issues, reviews and discussions accessible. Describe images in text, explain unfamiliar terms and respect each person's preferred language for disability. Critique the work and give people room to learn.
+Describe screenshots in words so everyone can follow the discussion. Ask before sharing someone else's experience, and respect the language people use to describe their disability.
 
-Harassment, discrimination, threats, sharing private information and pressuring people into unsafe tests are unacceptable. Maintainers may moderate content or restrict participation in proportion to the behavior.
+Nobody needs to walk a route to prove a bug. If a report is hard to reproduce, ask about the last instruction or suggest a way to try it in the simulator.
 
-For a concern, contact a maintainer privately if a contact channel is available. Otherwise request private follow-up in an issue without naming affected people or posting evidence. A maintainer involved in a report should step aside for another reviewer.
+Harassment, discrimination, threats and sharing private information are unacceptable. Maintainers may remove comments or restrict participation.
+
+To report a concern, contact a maintainer privately. If you don't have a private contact, request a follow-up in an issue without naming people or posting evidence. Anyone involved in the report should leave the review to another maintainer.

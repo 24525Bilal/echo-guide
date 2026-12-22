@@ -1,20 +1,20 @@
-# Echo Guide roadmap
+# What we're working on
 
-## Next milestone · repeatable route testing
+## More routes in the demo
 
-- **First contribution** · Add a reverse-route test from Reception to Main Entrance. Verify both waypoint order and total steps.
-- **First contribution** · Test the demo at 200% text scale on a narrow display. Ensure every control remains readable and reachable.
-- **Mapping** · Let demo users choose a destination and preview the floor changes before starting.
-- **Routing** · Add a step-free preference. Test that a shorter stair route is excluded and that a missing alternative is clearly announced.
-- **API** · Compare the bundled example against a fresh map export in CI so contract changes cannot silently break the simulator.
+Right now the demo always ends at Reception. We'd like to let people choose a destination on another floor. That would give us a way to try a route with stairs, request a step-free alternative and hear what happens when there isn't one.
 
-## Before supervised field trials
+Two small places to start are the return trip and large text.
 
-- Require confirmation for ambiguous buildings and destinations. Stop guidance on lost position and provide a spoken recovery flow.
-- Separate estimated step completion from independently verified arrival. Test wrong turns, duplicate observations and sensor dropouts.
-- Evaluate focus order, voice interruption and cancellation with TalkBack and VoiceOver users.
-- Document consent, map permissions, image retention and deletion before collecting real-world data. Review third-party code provenance and licensing.
+- Add a [routing test](app/test/navigation_service_test.dart) for the trip back. From Reception, the route should pass through Ground Lobby and end at Main Entrance after 25 steps.
+- Try the [demo screen](app/lib/screens/demo_screen.dart) on a narrow display with text set to 200%. Check that you can read the whole instruction and reach each button without reducing the text size.
 
-## Longer term
+We also need a test that compares a fresh Django map export with the [example Flutter reads](app/assets/demo.json). Today it's possible to change the API and leave the demo working against an outdated file.
 
-Measure positioning error across devices and buildings. Evaluate obstacle detection separately before advertising it. Publish the evaluation method and known limitations with any results.
+## When the app loses its place
+
+What should Echo Guide say if the step count suggests you've reached Reception, but the last reliable location match was in the lobby?
+
+Before supervised trials, we need a way to pause directions, explain the uncertainty and let the user confirm their location or cancel. We want to test that flow with TalkBack and VoiceOver, including what happens when a new instruction interrupts speech.
+
+Field testing also needs an agreed process for consent, permission to map a building and deletion of recorded data. We'll keep using fictional maps for public examples.

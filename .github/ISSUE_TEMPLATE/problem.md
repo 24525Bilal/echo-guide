@@ -1,14 +1,14 @@
 ---
-name: Bug or accessibility barrier
-about: Report a reproducible bug, missed instruction, or accessibility barrier
+name: Bug or accessibility issue
+about: Tell us where you got stuck or heard the wrong direction
 ---
 
-## What happened and what did you expect?
+<!-- Please leave out real locations, private maps and recordings. See SECURITY.md for sensitive reports. -->
+
+## What happened?
+
+<!-- What did you expect instead? For a missed turn, include the last instruction you heard. -->
 
 ## How can we reproduce it?
-Use the offline demo or a fictional route. Include the last instruction you heard and the one you expected, if relevant.
 
-## Environment
-App commit, device or emulator, OS, text scale, language and assistive technology if relevant.
-
-Remove private locations, recordings and personal data. For sensitive issues see SECURITY.md.
+<!-- A route in the demo or a fictional building works well. Include your device and any relevant settings, such as screen reader or text size. -->

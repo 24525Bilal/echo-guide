@@ -1,6 +1,6 @@
 # Development guide
 
-Use Flutter 3.50.3 and Python 3.13 to reproduce the development checks. The [offline demo](../README.md) works independently of Django.
+You'll need Python 3.13 for the API and Flutter 3.50.3 for the app. If you're only trying the [offline demo](../README.md#try-the-demo), you can skip the server setup.
 
 ## Local backend
 
@@ -35,13 +35,12 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
 
 Include the final `/api` without a trailing slash. Restart the app after changing the compile-time value. If maps are stale, check the server and the app's local map cache. Voice and positioning depend on device permissions and hardware.
 
-## Data flow
+## Following a route through the code
 
-1. Django serializes each building as floors with nodes and outgoing edges. A node identifies its floor. A cross-floor edge belongs to the floor of its starting node.
-2. Flutter decodes [the building](../app/lib/models/building.dart). The navigation service combines the floors, ignores edges with missing endpoints and searches a bidirectional graph using step costs.
-3. The live screen consumes step events and position estimates. Only the next matching waypoint can advance a route. A manual skip cannot finish the last segment.
-4. The simulator injects these same events into its own navigation service. Its fixture is a saved response from a freshly seeded database. When changing the API, compare that response with the fixture and test both clients.
+The [Django serializers](../backend/buildings/serializers.py) group each building by floor. A node is a place on the map, such as Reception. An edge connects two places and records the distance in steps. For a staircase, look for the edge on the floor where it starts.
 
-## Earlier design documents
+Flutter reads that response into a [Building](../app/lib/models/building.dart). The [navigation service](../app/lib/services/navigation_service.dart) joins the floors into a single graph and searches in both directions. It ignores edges with missing endpoints.
 
-The numbered documents and integration plan record the hackathon design, team roles and proposed features. Use this guide and the repository README for current setup and behavior. The earlier documents include planned capabilities such as obstacle detection.
+For the demo, open [the saved response](../app/assets/demo.json) and find Ground Lobby. The first leg takes 15 steps. You can reach the lobby by counting all 15 or by matching its waypoint. Both events finish the same leg, so a second lobby match should leave you there. The [route tests](../app/test/navigation_service_test.dart) cover that case.
+
+The [original project notes](archive/) describe earlier designs and proposed features. Some use the working name NavAid.

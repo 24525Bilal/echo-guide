@@ -1,10 +1,7 @@
-## What changed and why?
+## What changed?
 
-## How to verify
-Include the commands run and a short walkthrough for visible changes.
+<!-- Describe the problem and link the issue if there is one. For spoken directions, include the wording before and after. -->
 
-## Review
-- [ ] I tested the changed behavior or explained what remains untested.
-- [ ] I considered speech, screen reader output and unexpected location estimates.
-- [ ] The examples contain no private maps, sensor recordings or personal data.
-- [ ] I documented any new configuration or migrations.
+## How did you test it?
+
+<!-- Give reviewers a route to try or a command to run. Mention anything you couldn't check. -->

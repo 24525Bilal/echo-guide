@@ -1,5 +1,5 @@
-# Echo Guide app
+# Echo Guide for Android
 
-Start with the [offline walkthrough](../README.md) or the [backend setup](../docs/development.md).
+[Run the demo](../README.md#try-the-demo) to try a route without a backend. For **User Mode** and **Admin Mode**, [connect to a local Django server](../docs/development.md).
 
-Run `flutter pub get`, `flutter analyze --no-fatal-infos` and `flutter test` in this directory. The demo uses the bundled JSON map and an isolated navigation service. Its widget test runs without a connected phone.
+The [demo screen](lib/screens/demo_screen.dart) creates its own [navigation service](lib/services/navigation_service.dart). You can change the simulated route there without touching live sensor state. The [widget test](test/demo_screen_test.dart) follows the trip through arrival and restart.
