@@ -24,7 +24,7 @@ flutter analyze --no-fatal-infos
 flutter test
 ```
 
-Format the Dart files you edit with `dart format`. For Android changes, also run `flutter build apk --debug --no-pub`. Our [CI workflow](.github/workflows/checks.yml) uses JDK 21.
+Format the Dart files you edit with `dart format`. Pull requests run analysis and tests. For an installable Android preview, open **Actions → Checks → Run workflow**, select the branch and enable **Build a debug APK after the Flutter tests**. The `android-debug` artifact stays available for seven days. This does not publish a release.
 
 ### Django
 
