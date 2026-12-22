@@ -35,6 +35,12 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
 
 Include the final `/api` without a trailing slash. Restart the app after changing the compile-time value. If maps are stale, check the server and the app's local map cache. Voice and positioning depend on device permissions and hardware.
 
+## Visitor maps
+
+Run migrations before opening the directory editor. The editor reads and replaces a floor's pins at `/api/floors/<id>/directory/`. Each pin uses fractions of the image width and height measured from the top left. Send the current `floor_plan_image` path when saving. A 409 means the plan is missing or changed. Reload before placing pins again.
+
+The visitor view reads listed floors from `/api/buildings/<id>/directory/`. The [directory tests](../app/test/directory_test.dart) use fictional buildings. The Django tests upload a temporary plan and check listing, invalid coordinates and image replacement.
+
 ## Following a route through the code
 
 For **Voice navigation**, use **Speak a command** and say “Take me to Reception” or select a destination from the list. Say “Avoid stairs” before requesting a route, or use the step-free switch. To repeat an instruction, say “Repeat”. To finish, use “Confirm arrival” only after independently checking the location. Saying “No” at that prompt pauses the route. Say “Resume from Ground Lobby” only if you can verify you are at that landmark. Say “Cancel” to stop. Voice commands are in English.

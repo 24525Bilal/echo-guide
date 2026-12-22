@@ -76,7 +76,7 @@ class _DemoScreenState extends State<DemoScreen> {
                                     const Text(
                                         'Stay seated. Use the controls to simulate movement.',
                                         style: TextStyle(
-                                            color: Color(0xffc0d3dd),
+                                            color: Color(0xff425e5b),
                                             fontSize: 16)),
                                     const SizedBox(height: 20),
                                     DropdownButtonFormField<Node>(
@@ -118,7 +118,7 @@ class _DemoScreenState extends State<DemoScreen> {
                                       Text(
                                           'Current stop · ${nav.currentNode!.name}',
                                           style: const TextStyle(
-                                              color: Color(0xff88f3ce),
+                                              color: Color(0xff00675d),
                                               fontWeight: FontWeight.w600,
                                               fontSize: 18)),
                                     const SizedBox(height: 10),
@@ -194,8 +194,8 @@ class _DemoScreenState extends State<DemoScreen> {
                                                     ? Icons.my_location
                                                     : Icons.circle_outlined,
                                                 color: stop == nav.currentNode
-                                                    ? const Color(0xff88f3ce)
-                                                    : Colors.white60),
+                                                    ? const Color(0xff00675d)
+                                                    : const Color(0xff526966)),
                                             title: Text(stop.name),
                                             subtitle: Text(
                                                 labels[stop.floorId] ?? '')),

@@ -192,7 +192,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
               const SizedBox(height: 8),
               Text(
                   'Position: (${localPosition.dx.toStringAsFixed(0)}, ${localPosition.dy.toStringAsFixed(0)})',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  style: const TextStyle(color: Color(0xff526966), fontSize: 12)),
             ],
           ),
           actions: [
@@ -318,7 +318,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                       Text(
                           'Map distance: ${pixelDist.toStringAsFixed(0)} pixels',
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
+                              fontSize: 12, color: Color(0xff526966))),
                     ],
                   ),
                 ),
@@ -541,7 +541,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('${widget.building.name} - ${widget.floor.floorName}'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
         actions: [
           if (widget.localImageFile != null)
             IconButton(
@@ -670,12 +670,12 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
           width: double.infinity, height: double.infinity, fit: BoxFit.contain);
     }
     return Container(
-      color: Colors.grey[900],
+      color: const Color(0xffe5ece9),
       child: const Center(
           child: Text(
               'No Floor Plan Image\nUpload one first from the floor list',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 16))),
+              style: TextStyle(color: Color(0xff526966), fontSize: 16))),
     );
   }
 
@@ -684,7 +684,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
   Widget _buildBottomPanel() {
     return Container(
       padding: const EdgeInsets.all(12),
-      color: const Color(0xFF1E1E2E),
+      color: const Color(0xfff6f8f7),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -696,7 +696,7 @@ class _MapEditorScreenState extends State<MapEditorScreen> {
                   style: const TextStyle(
                       fontSize: 14, fontWeight: FontWeight.bold)),
               Text('Scale: ${_pixelsPerMeter.toStringAsFixed(1)} px/m',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: const TextStyle(fontSize: 12, color: Color(0xff526966))),
             ],
           ),
 

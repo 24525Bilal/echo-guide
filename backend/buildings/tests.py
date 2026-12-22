@@ -1,4 +1,9 @@
-from io import StringIO
+from io import BytesIO, StringIO
+from tempfile import TemporaryDirectory
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+from rest_framework.test import APIClient
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -50,3 +55,52 @@ class DemoMapTests(TestCase):
             self.assertIn(edge["from_node"], ids)
             self.assertIn(edge["to_node"], ids)
             self.assertGreater(edge["distance_steps"], 0)
+
+
+class DirectoryTests(TestCase):
+    def plan(self):
+        data = BytesIO()
+        Image.new("RGB", (40, 30)).save(data, "PNG")
+        return SimpleUploadedFile("plan.png", data.getvalue(), "image/png")
+
+    def setUp(self):
+        media = self.enterContext(TemporaryDirectory())
+        self.enterContext(self.settings(MEDIA_ROOT=media))
+        self.client = APIClient()
+        building = Building.objects.create(name="Hospital")
+        self.listing = f"/api/buildings/{building.pk}/directory/"
+        response = self.client.post(
+            f"/api/buildings/{building.pk}/floors/",
+            {"floor_name": "Ground", "floor_number": 0, "floor_plan_image": self.plan()},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.floor = f"/api/floors/{response.json()['id']}/"
+        self.edit = self.floor + "directory/"
+        self.data = self.client.get(self.edit).json()
+        self.data.update(directory_places=[
+            {"name": "Pharmacy", "x": 0.21, "y": 0.7, "keywords": "medicine"}
+        ])
+
+    def test_only_listed_floors_appear_without_navigation_data(self):
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 200)
+        self.assertEqual(self.client.get(self.listing).json(), [])
+        self.data["directory_listed"] = True
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 200)
+        self.assertEqual(self.client.get(self.listing).json(), [self.data])
+        self.assertNotIn("nodes", self.data)
+
+    def test_replacement_unlists_floor_and_rejects_old_coordinates(self):
+        self.data["directory_listed"] = True
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 200)
+        response = self.client.patch(self.floor, {"floor_plan_image": self.plan()})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(self.listing).json(), [])
+        self.assertEqual(self.client.get(self.edit).json()["directory_places"], [])
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 409)
+
+    def test_rejects_invalid_or_empty_listing(self):
+        self.data["directory_listed"] = True
+        self.data["directory_places"][0]["x"] = 1.4
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 400)
+        self.data["directory_places"] = []
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 400)

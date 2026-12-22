@@ -20,6 +20,8 @@ class Floor(models.Model):
     floor_number = models.IntegerField(default=0)
     floor_name = models.CharField(max_length=100)
     floor_plan_image = models.ImageField(upload_to='floor_plans/', null=True, blank=True)
+    directory_places = models.JSONField(default=list, blank=True)
+    directory_listed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

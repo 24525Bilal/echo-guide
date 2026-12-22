@@ -76,7 +76,7 @@ class _BuildingFormScreenState extends State<BuildingFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.building == null ? 'New Building' : 'Edit Building'),
-        backgroundColor: const Color(0xFF1E1E2E),
+        backgroundColor: const Color(0xfff6f8f7),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -137,8 +137,8 @@ class _BuildingFormScreenState extends State<BuildingFormScreen> {
                 onPressed: _isLoading ? null : _save,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: const Color(0xFF4FC3F7),
-                  foregroundColor: Colors.black,
+                  backgroundColor: const Color(0xff00675d),
+                  foregroundColor: Colors.white,
                 ),
                 child: _isLoading
                     ? const CircularProgressIndicator()

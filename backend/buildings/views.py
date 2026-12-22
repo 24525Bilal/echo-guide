@@ -4,12 +4,18 @@ from rest_framework.response import Response
 from .models import Building, Floor, Node, Edge
 from .serializers import (
     BuildingListSerializer, BuildingMapSerializer,
-    FloorDetailSerializer, NodeSerializer, EdgeSerializer
+    FloorDetailSerializer, NodeSerializer, EdgeSerializer, DirectoryFloorSerializer
 )
 
 
 class BuildingViewSet(viewsets.ModelViewSet):
     queryset = Building.objects.all()
+
+    @action(detail=True, methods=["get"])
+    def directory(self, request, pk=None):
+        building = self.get_object()
+        floors = building.floors.filter(directory_listed=True)
+        return Response(DirectoryFloorSerializer(floors, many=True).data)
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -33,6 +39,18 @@ class BuildingViewSet(viewsets.ModelViewSet):
 
 class FloorViewSet(viewsets.ModelViewSet):
     serializer_class = FloorDetailSerializer
+
+    @action(detail=True, methods=["get", "put"])
+    def directory(self, request, pk=None):
+        floor = self.get_object()
+        if request.method == "GET":
+            return Response(DirectoryFloorSerializer(floor).data)
+        if not floor.floor_plan_image or request.data.get("floor_plan_image") != floor.floor_plan_image.url:
+            return Response({"detail": "Reload the current plan."}, status=409)
+        serializer = DirectoryFloorSerializer(floor, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
     def get_queryset(self):
         building_id = self.kwargs.get('building_pk')
