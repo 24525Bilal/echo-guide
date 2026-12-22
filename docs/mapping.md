@@ -4,13 +4,19 @@ Start with a fictional floor plan and a [local Django server](development.md). T
 
 ## Make a searchable floor plan
 
-1. Tap the building icon at the top right of the home screen. Choose **New Building**, save it and open it under **Manage Buildings**.
+1. Tap the building icon at the top right of the home screen. Sign in or choose **Create a mapper account**. Use **New Building**, save it and open it under **Manage Buildings**.
 2. Choose **Add Floor**, enter the floor name and number and upload a plan from the gallery. Use a fictional image on the development server.
 3. Expand the floor and open **Visitor directory**. Tap the plan at the pharmacy counter. Enter “Pharmacy” and add search terms such as “prescriptions” and “medicine”. Tap **Done**.
 4. Tap a pin to edit its name. To move it, use the move button next to the place in the list, then tap its new position.
 5. Turn on **List this floor for visitors** and choose **Save directory**. From the home screen, tap **Choose a building**, select your building and search for “medicine”. Check the pin against the plan. Pinch to zoom.
 
-Leaving the switch off saves a draft. Replacing the plan removes the directory pins and unlists the floor. The listing switch controls discoverability only. The development API allows unauthenticated reads and changes, so keep it local.
+Leaving the switch off saves a draft. Replacing the plan removes the directory pins and unlists the floor. Only the owner can edit that building in the app. Unlisting stops new downloads of the plan. It cannot remove copies someone has already saved.
+
+## Share a visitor code
+
+Under **Manage Buildings**, expand your building and choose **Visitor code**. Put the QR image, its ten-character code and the building name together on the sign. Check that at least one floor is listed. Anyone with the app connected to this server can browse the same public directory without the code.
+
+On a visitor phone, open **Choose a building** and select **Scan or enter a code**. Choose **Scan QR code** or type the ten characters and tap **Find building**. Check the building name before using the map. A code selects a building, not your current position.
 
 You can stop here for a visual directory. To support spoken directions, continue with the route editor.
 
@@ -27,6 +33,10 @@ Tap each place on the plan. Give the entrance, lobby junction and reception desk
 Only mark **Verified step-free** when the route has been checked. Leave it off for an unknown path. Stair segments are always excluded from step-free routes. Tap a path below the map to change its flag before saving. A step-free flag says nothing about door width, slopes or surface condition. Older maps may contain default flags that need review.
 
 Save to the server. Reopen the building and check that the floor has three places and two paths. Undo and clear affect new additions. Existing places keep their server IDs and recorded readings.
+
+## Publish spoken routes
+
+Under **Manage Buildings**, turn on **Publish spoken routes** only after reviewing every floor. This makes all stops, connections, instructions, positioning readings and visual descriptors available for download, including future edits. Plan images are controlled separately. Turn the switch off before working on private changes. Previously downloaded voice maps may remain on devices.
 
 ## Check the map
 

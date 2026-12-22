@@ -17,7 +17,7 @@ class BuildingSelectorScreen extends StatelessWidget {
         backgroundColor: const Color(0xfff6f8f7),
       ),
       body: FutureBuilder<List<Building>>(
-        future: ApiService().getBuildings(),
+        future: ApiService.owner.getBuildings(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());

@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan an Echo Guide building code or match a mapped landmark during navigation.</string>
 </dict>
 </plist>
