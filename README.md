@@ -1,99 +1,33 @@
-# 🧭 Echo Guide
+# Echo Guide
 
-### Voice-Guided Indoor Navigation for Visually Impaired
+Echo Guide gives spoken directions inside mapped buildings. We're building it for blind and low-vision people. You can try it on a short route from a college entrance to the reception desk.
 
-Echo Guide is a mobile app that helps visually impaired users navigate inside buildings (malls, hospitals, colleges, stations) independently using **voice guidance only** — no special hardware needed.
+The hard part is knowing when to say “turn left.” The app counts steps and compares camera images and magnetic readings with observations recorded along the route. If the step count is off, it can announce a turn too early or miss it entirely.
 
----
+**Echo Guide is a prototype.** It can't detect obstacles or verify that you've arrived. Please don't rely on it for independent travel.
 
-## How It Works
+## Try the demo
 
-| Technology | Purpose |
-|---|---|
-| 🧲 **Magnetic Fingerprinting** | Every spot in a building has a unique magnetic signature — the phone's magnetometer reads it to know which zone you're in |
-| 🦶 **Step Counting + Compass** | Accelerometer counts steps, compass tracks direction — continuous position tracking |
-| 📷 **Camera AI** | OCR reads store signboards to confirm arrival, object detection warns about obstacles |
-| 🔊 **Voice Interface** | Entire app controlled by voice — user never touches the screen |
+The demo follows a 25-step route on a [sample college map](app/assets/demo.json). You can try it while seated, without setting up a server or granting camera access.
 
----
+With Flutter 3.50.3 and an Android device or emulator ready, run the following from the repository root.
 
-## Project Structure
-
-```
-echo-guide/
-├── docs/               📄 Project documentation (7 documents)
-├── app/                📱 Flutter app (User + Admin modes)
-│   └── lib/
-│       ├── models/         Data models (Building, Node, Edge)
-│       ├── services/       Core logic (sensors, navigation, AI)
-│       ├── screens/        UI screens (user/ and admin/)
-│       └── widgets/        Reusable UI components
-├── backend/            🖥️ Django REST API
-│   ├── buildings/          Map data API
-│   └── accounts/           Authentication
-└── README.md           This file
-```
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Mobile App | Flutter (Dart) |
-| AI / ML | TensorFlow Lite, Google ML Kit, YOLOv8-nano |
-| Backend | Django + Django REST Framework |
-| Database | PostgreSQL (server) / SQLite (on-device) |
-| Auth | JWT (Simple JWT) |
-
----
-
-## Setup
-
-### Flutter App
-```bash
+```sh
 cd app
 flutter pub get
 flutter run
 ```
 
-### Django Backend
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate        # Windows
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver 0.0.0.0:8000
-```
+Choose **Try offline demo**. Tap **Simulate one step** to see the count change. Then tap **Simulate waypoint** to reach Ground Lobby. You should get a left turn and ten more steps to Reception. Tap **Simulate waypoint** again to finish.
 
----
+If you don't have a device handy, `flutter test test/demo_screen_test.dart` runs the same trip from the start screen.
 
-## Team
+## Working on Echo Guide
 
-| Role | Focus |
-|---|---|
-| **Person A** | Flutter UI + Voice + Sensors |
-| **Person B** | Navigation Engine + AI + Admin Tool |
-| **Person C** | Django Backend + Building Mapping |
+The demo and live navigation share the [routing code](app/lib/services/navigation_service.dart). The demo supplies the steps and location matches, so you can reproduce a missed turn without walking the route.
 
----
+To edit a building, [run the Django API](docs/development.md) and choose **Admin Mode**. **User Mode** loads the map and listens for a destination. The sample map is fictional and won't tell you where you are in a real building.
 
-## Documentation
+See [Contributing](CONTRIBUTING.md) for tests and bug reports, or read [what we're working on](ROADMAP.md).
 
-See the `docs/` folder for detailed guides:
-1. [Product Requirements](docs/01_PRD.md)
-2. [App Flow](docs/02_APP_FLOW.md)
-3. [Tech Stack](docs/03_TECH_STACK.md)
-4. [Frontend Guidelines](docs/04_FRONTEND_GUIDELINES.md)
-5. [Backend Schema](docs/05_BACKEND_SCHEMA.md)
-6. [AI Implementation](docs/06_AI_IMPLEMENTATION.md)
-7. [Git & Team Guide](docs/07_GIT_AND_TEAM_GUIDE.md)
-
----
-
-This project was built for Innovate 2.0 2026.
-
-## License
-
-Echo Guide is licensed under the [MIT License](LICENSE).
+Echo Guide started at Innovate 2.0 in 2026. [MIT license](LICENSE).

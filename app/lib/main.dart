@@ -7,6 +7,8 @@ import 'services/navigation_service.dart';
 import 'services/position_service.dart';
 import 'services/map_service.dart';
 import 'services/api_service.dart';
+import 'services/offline_storage_service.dart';
+import 'services/sensor_fusion_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +27,8 @@ class EchoGuideApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PositionService()),
         ChangeNotifierProvider(create: (_) => NavigationService()),
         ChangeNotifierProvider(create: (_) => MapService()),
+        ChangeNotifierProvider(create: (_) => OfflineStorageService()),
+        ChangeNotifierProvider(create: (_) => SensorFusionService()),
         Provider(create: (_) => ApiService()),
       ],
       child: MaterialApp(

@@ -1,16 +1,5 @@
-# echo_guide
+# Echo Guide for Android
 
-A new Flutter project.
+[Run the demo](../README.md#try-the-demo) to try a route without a backend. For **User Mode** and **Admin Mode**, [connect to a local Django server](../docs/development.md).
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The [demo screen](lib/screens/demo_screen.dart) creates its own [navigation service](lib/services/navigation_service.dart). You can change the simulated route there without touching live sensor state. The [widget test](test/demo_screen_test.dart) follows the trip through arrival and restart.

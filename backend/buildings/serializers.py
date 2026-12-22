@@ -3,10 +3,15 @@ from .models import Building, Floor, Node, Edge
 
 
 class NodeSerializer(serializers.ModelSerializer):
+    floor_id = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Node
-        fields = ['id', 'name', 'node_type', 'x_position', 'y_position',
-                  'mag_x', 'mag_y', 'mag_z', 'signboard_text']
+        fields = ['id', 'floor_id', 'name', 'node_type', 'x_position', 'y_position',
+                  'mag_x', 'mag_y', 'mag_z',
+                  'mag_magnitude', 'mag_variance', 'mag_std_dev',
+                  'image_paths', 'feature_descriptors', 'expected_heading',
+                  'signboard_text']
 
 
 class EdgeSerializer(serializers.ModelSerializer):
@@ -30,12 +35,22 @@ class FloorDetailSerializer(serializers.ModelSerializer):
         return EdgeSerializer(edges, many=True).data
 
 
+class FloorSummarySerializer(serializers.ModelSerializer):
+    """Lightweight floor serializer for building list — includes node/edge count"""
+    node_count = serializers.IntegerField(source='nodes.count', read_only=True)
+
+    class Meta:
+        model = Floor
+        fields = ['id', 'floor_number', 'floor_name', 'floor_plan_image', 'node_count']
+
+
 class BuildingListSerializer(serializers.ModelSerializer):
     floor_count = serializers.IntegerField(source='floors.count', read_only=True)
+    floors = FloorSummarySerializer(many=True, read_only=True)
 
     class Meta:
         model = Building
-        fields = ['id', 'name', 'address', 'latitude', 'longitude', 'floor_count']
+        fields = ['id', 'name', 'address', 'latitude', 'longitude', 'floor_count', 'floors']
 
 
 class BuildingMapSerializer(serializers.ModelSerializer):

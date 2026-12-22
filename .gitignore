@@ -9,6 +9,10 @@ app/*.iml
 app/.metadata
 
 # Django
+__pycache__/
+*.py[cod]
+backend/ip.txt
+backend/.venv/
 backend/venv/
 backend/__pycache__/
 backend/*/__pycache__/
@@ -36,6 +40,10 @@ desktop.ini
 *.log
 
 # Build outputs
+app/android/build/
+app/log*.txt
+app/build_*.txt
+app/analysis_output.txt
 *.apk
 *.aab
 *.ipa

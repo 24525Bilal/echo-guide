@@ -60,7 +60,39 @@ class NodeViewSet(viewsets.ModelViewSet):
         floor = Floor.objects.get(pk=floor_id)
         serializer.save(floor=floor)
 
+    def get_serializer(self, *args, **kwargs):
+        if isinstance(kwargs.get('data', {}), list):
+            kwargs['many'] = True
+        return super().get_serializer(*args, **kwargs)
+
+    @action(detail=False, methods=['post'], url_path='batch-update')
+    def batch_update(self, request, floor_pk=None):
+        """Update multiple nodes at once (e.g., after magnetic recording)"""
+        data = request.data
+        if not isinstance(data, list):
+            return Response({"error": "Expected a list of nodes"}, status=status.HTTP_400_BAD_REQUEST)
+
+        updated_nodes = []
+        for node_data in data:
+            node_id = node_data.get('id')
+            if node_id and node_id != -1:
+                try:
+                    node = Node.objects.get(pk=node_id)
+                    serializer = NodeSerializer(node, data=node_data, partial=True)
+                    if serializer.is_valid():
+                        serializer.save()
+                        updated_nodes.append(serializer.data)
+                except Node.DoesNotExist:
+                    continue
+        
+        return Response(updated_nodes)
+
 
 class EdgeViewSet(viewsets.ModelViewSet):
     serializer_class = EdgeSerializer
     queryset = Edge.objects.all()
+
+    def get_serializer(self, *args, **kwargs):
+        if isinstance(kwargs.get('data', {}), list):
+            kwargs['many'] = True
+        return super().get_serializer(*args, **kwargs)
