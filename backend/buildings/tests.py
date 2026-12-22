@@ -88,7 +88,9 @@ class DirectoryTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.floor = f"/api/floors/{response.json()['id']}/"
         self.edit = self.floor + "directory/"
-        self.data = self.client.get(self.edit).json()
+        draft = self.client.get(self.edit)
+        self.assertEqual(draft.headers["X-Echo-Path-Format"], "1")
+        self.data = draft.json()
         self.data.update(directory_places=[
             {"name": "Pharmacy", "x": 0.21, "y": 0.7, "keywords": "medicine"}
         ])
