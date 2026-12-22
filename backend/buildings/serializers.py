@@ -3,9 +3,11 @@ from .models import Building, Floor, Node, Edge
 
 
 class NodeSerializer(serializers.ModelSerializer):
+    floor_id = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Node
-        fields = ['id', 'name', 'node_type', 'x_position', 'y_position',
+        fields = ['id', 'floor_id', 'name', 'node_type', 'x_position', 'y_position',
                   'mag_x', 'mag_y', 'mag_z',
                   'mag_magnitude', 'mag_variance', 'mag_std_dev',
                   'image_paths', 'feature_descriptors', 'expected_heading',

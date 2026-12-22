@@ -1,17 +1,20 @@
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from buildings.models import Building, Floor, Node, Edge
 
 
 class Command(BaseCommand):
     help = 'Seed the database with a sample building for demo/testing'
 
+    @transaction.atomic
     def handle(self, *args, **options):
-        # Clear existing data
-        Building.objects.all().delete()
+        name = 'Tech College - Main Block'
+        if Building.objects.filter(name=name).exists():
+            self.stdout.write('Demo building already exists. No changes made.')
+            return
 
-        # Create a sample building (college campus)
         building = Building.objects.create(
-            name='Tech College - Main Block',
+            name=name,
             address='123 University Road, Bangalore',
             latitude=12.9716,
             longitude=77.5946,
@@ -122,7 +125,7 @@ class Command(BaseCommand):
             signboard_text='Restroom',
         )
 
-        self.stdout.write(f'Created {Node.objects.count()} nodes')
+        self.stdout.write(f'Created {Node.objects.filter(floor__building=building).count()} nodes')
 
         # ======== Ground Floor Edges ========
         edges_data = [
@@ -156,16 +159,16 @@ class Command(BaseCommand):
                 is_accessible=(direction not in ['up_stairs', 'down_stairs']),
             )
 
-        self.stdout.write(f'Created {Edge.objects.count()} edges')
+        self.stdout.write(f'Created {len(edges_data)} edges')
         self.stdout.write(self.style.SUCCESS(
-            f'\n✅ Seeded successfully!'
+            f'\nSeeded successfully!'
             f'\n   Building: {building.name}'
             f'\n   Floors: {building.floors.count()}'
             f'\n   Nodes: {Node.objects.count()}'
-            f'\n   Edges: {Edge.objects.count()}'
+            f'\n   Edges: {len(edges_data)}'
             f'\n\n   API endpoints:'
-            f'\n   GET  /api/buildings/          → List buildings'
-            f'\n   GET  /api/buildings/1/map/     → Full map download'
-            f'\n   POST /api/auth/register/       → Register user'
-            f'\n   POST /api/auth/login/          → Get JWT token'
+            f'\n   GET  /api/buildings/          - List buildings'
+            f'\n   GET  /api/buildings/{building.pk}/map/     - Full map download'
+            f'\n   POST /api/auth/register/       - Register user'
+            f'\n   POST /api/auth/login/          - Get JWT token'
         ))
