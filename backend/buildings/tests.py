@@ -110,6 +110,27 @@ class DirectoryTests(TestCase):
         self.assertEqual(self.client.get(self.edit).json()["directory_places"], [])
         self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 409)
 
+    def test_paths_follow_publication_and_survive_older_editors(self):
+        pin = self.data["directory_places"][0]
+        pin["path"] = {"origin": "Entrance", "points": [
+            {"x": 0.5, "y": 0.9}, {"x": 0.5, "y": 0.7}
+        ]}
+        self.data["directory_listed"] = True
+        response = self.client.put(self.edit, self.data, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(APIClient().get(self.listing).json(), [self.data])
+        del pin["path"]
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 400)
+        self.data["path_format"] = 1
+        self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 200)
+        self.assertNotIn("path", self.client.get(self.edit).json()["directory_places"][0])
+
+    def test_invalid_paths_do_not_change_the_saved_floor(self):
+        for points in [[], [{"x": -1, "y": .9}], [{"x": .2, "y": .3}] * 101]:
+            self.data["directory_places"][0]["path"] = {"origin": "Lobby", "points": points}
+            self.assertEqual(self.client.put(self.edit, self.data, format="json").status_code, 400)
+        self.assertEqual(self.client.get(self.edit).json()["directory_places"], [])
+
     def test_rejects_invalid_or_empty_listing(self):
         self.data["directory_listed"] = True
         self.data["directory_places"][0]["x"] = 1.4
