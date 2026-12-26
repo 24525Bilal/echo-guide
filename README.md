@@ -22,13 +22,6 @@ Under **Sample maps**, open **Cedar Hospital** and search for “heart”. Selec
 
 For spoken route development, choose **Try offline demo**. Tap **Simulate one step** to see the count change. Then tap **Simulate waypoint** to reach Ground Lobby. You should get a left turn and ten more steps to Reception. Tap **Simulate waypoint** again. The counter reaches zero, but the trip stays open until you choose **Confirm arrival**. Choose **I’m not there** to pause instead.
 
-Try **Room 301** with **Step-free route** turned on. The sample building has stairs but no lift, so the app tells you when it can't find a route.
-
-<p>
-  <img src="docs/media/home.png" width="29%" alt="Choose a building, use voice navigation or try an offline map">
-  <img src="docs/media/hospital.png" width="29%" alt="Cedar Hospital ground floor with labelled departments">
-  <img src="docs/media/cardiology.png" width="29%" alt="Cardiology highlighted on the first floor after a search for heart">
-</p>
 
 [Watch the Android walkthrough](https://github.com/24525Bilal/echo-guide/releases/download/v0.1.0-alpha.1/echo-guide-demo.mp4) · [Android previews](https://github.com/24525Bilal/echo-guide/releases)
 

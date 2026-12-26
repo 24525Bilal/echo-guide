@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/directory.dart';
 import '../../services/api_service.dart';
 import '../directory_screen.dart';
+import 'plan_path_editor.dart';
 
 class DirectoryEditor extends StatefulWidget {
   final int floorId;
@@ -72,6 +73,22 @@ class _DirectoryEditorState extends State<DirectoryEditor> {
       if (!mounted || confirmed != true) return;
     }
     setState(() => moving = pin);
+  }
+
+  Future<void> _trace(DirectoryFloor floor, Place pin) async {
+    final result = await Navigator.push<Place>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PlanPathEditor(
+              floor: DirectoryFloor(floor.id, floor.name, pins,
+                  image: floor.image),
+              destination: pin),
+        ));
+    if (result == null || !mounted) return;
+    setState(() {
+      pins[pins.indexOf(pin)] = result;
+      dirty = true;
+    });
   }
 
   Future<void> _save(DirectoryFloor floor) async {
@@ -149,7 +166,7 @@ class _DirectoryEditorState extends State<DirectoryEditor> {
                               ? null
                               : () => _save(floor),
                           child: Text(saving ? 'Saving…' : 'Save directory')),
-                      for (final p in pins)
+                      for (final p in pins) ...[
                         ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text('${pins.indexOf(p) + 1}. ${p.name}'),
@@ -174,6 +191,21 @@ class _DirectoryEditorState extends State<DirectoryEditor> {
                                       }),
                                   icon: const Icon(Icons.delete_outline)),
                             ])),
+                        if (floor.supportsPaths)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: moving == null
+                                  ? () => _trace(floor, p)
+                                  : null,
+                              icon: const Icon(Icons.route_outlined),
+                              label: Text(p.path == null
+                                  ? 'Draw path to ${p.name}'
+                                  : 'Edit path from ${p.path!.origin} to ${p.name}'),
+                            ),
+                          ),
+                        const Divider(),
+                      ],
                     ]));
               })));
 }

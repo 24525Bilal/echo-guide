@@ -105,26 +105,42 @@ class Venue {
   }
 }
 
+// In the samples the central aisle connects the entrance or lift to
+// each doorway. Uploaded plans only show paths explicitly drawn by staff.
+const _entranceTop = PlanPath('Entrance', [Offset(.5, .94), Offset(.5, .19)]);
+const _entranceMiddle =
+    PlanPath('Entrance', [Offset(.5, .94), Offset(.5, .51)]);
+const _entranceBottom =
+    PlanPath('Entrance', [Offset(.5, .94), Offset(.5, .82)]);
+const _liftTop =
+    PlanPath('Lifts', [Offset(.775, .82), Offset(.5, .82), Offset(.5, .19)]);
+const _liftMiddle =
+    PlanPath('Lifts', [Offset(.775, .82), Offset(.5, .82), Offset(.5, .51)]);
+const _liftBottom = PlanPath('Lifts', [Offset(.775, .82), Offset(.5, .82)]);
+
 // Fictional examples. Coordinates are fractions of the plan's width and height.
 const examples = [
   Venue(
       'Cedar Hospital',
       [
         DirectoryFloor(-1, 'Ground floor', [
-          Place('Pharmacy', .225, .19, 'medicines prescriptions'),
-          Place('Radiology', .775, .19, 'x-ray xray imaging scans'),
-          Place('Reception', .225, .51, 'registration information'),
-          Place('Laboratory', .775, .51, 'blood test pathology lab'),
-          Place('Café', .225, .82, 'cafe food coffee'),
-          Place('Lifts', .775, .82, 'elevator'),
+          Place('Pharmacy', .225, .19, 'medicines prescriptions', _entranceTop),
+          Place(
+              'Radiology', .775, .19, 'x-ray xray imaging scans', _entranceTop),
+          Place('Reception', .225, .51, 'registration information',
+              _entranceMiddle),
+          Place('Laboratory', .775, .51, 'blood test pathology lab',
+              _entranceMiddle),
+          Place('Café', .225, .82, 'cafe food coffee', _entranceBottom),
+          Place('Lifts', .775, .82, 'elevator', _entranceBottom),
           Place('Entrance', .5, .94, 'main door'),
         ]),
         DirectoryFloor(-2, 'First floor', [
-          Place('Cardiology', .225, .19, 'heart ECG'),
-          Place('Neurology', .775, .19, 'brain'),
-          Place('Paediatrics', .225, .51, 'children pediatrics'),
-          Place('Dental', .775, .51, 'dentist teeth'),
-          Place('Restrooms', .225, .82, 'toilets'),
+          Place('Cardiology', .225, .19, 'heart ECG', _liftTop),
+          Place('Neurology', .775, .19, 'brain', _liftTop),
+          Place('Paediatrics', .225, .51, 'children pediatrics', _liftMiddle),
+          Place('Dental', .775, .51, 'dentist teeth', _liftMiddle),
+          Place('Restrooms', .225, .82, 'toilets', _liftBottom),
           Place('Lifts', .775, .82, 'elevator'),
         ]),
       ],
@@ -133,12 +149,14 @@ const examples = [
       'Market Hall',
       [
         DirectoryFloor(-3, 'Ground floor', [
-          Place('Electronics', .225, .19, 'mobile phones computer'),
-          Place('Homeware', .775, .19, 'kitchen furniture'),
-          Place('Clothing', .225, .51, 'fashion clothes'),
-          Place('Groceries', .775, .51, 'produce food supermarket'),
-          Place('Returns', .225, .82, 'customer service'),
-          Place('Checkout', .775, .82, 'billing payment'),
+          Place(
+              'Electronics', .225, .19, 'mobile phones computer', _entranceTop),
+          Place('Homeware', .775, .19, 'kitchen furniture', _entranceTop),
+          Place('Clothing', .225, .51, 'fashion clothes', _entranceMiddle),
+          Place('Groceries', .775, .51, 'produce food supermarket',
+              _entranceMiddle),
+          Place('Returns', .225, .82, 'customer service', _entranceBottom),
+          Place('Checkout', .775, .82, 'billing payment', _entranceBottom),
           Place('Entrance', .5, .94, 'main door'),
         ]),
       ],
