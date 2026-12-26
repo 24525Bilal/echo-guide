@@ -31,6 +31,8 @@ class Place {
   final PlanPath? path;
   const Place(this.name, this.x, this.y, [this.keywords = '', this.path]);
   Place withPath(PlanPath? value) => Place(name, x, y, keywords, value);
+  Place movedTo(Offset point) =>
+      Place(name, point.dx, point.dy, keywords, path);
   factory Place.fromJson(Map<String, dynamic> json) => Place(
       json['name'],
       (json['x'] as num).toDouble(),
