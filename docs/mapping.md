@@ -12,6 +12,15 @@ Start with a fictional floor plan and a [local Django server](development.md). T
 
 Leaving the switch off saves a draft. Replacing the plan removes the directory pins and unlists the floor. Only the owner can edit that building in the app. Unlisting stops new downloads of the plan. It cannot remove copies someone has already saved.
 
+## Draw a path for visitors
+
+1. In **Visitor directory**, choose **Draw path** below the destination. If the control is missing, check that the API [supports paths](development.md#paths-on-a-floor-plan).
+2. Name a starting point on that floor, such as “Main entrance” or “Lifts”. Tap its location, then tap each turn in order. The editor connects the last point to the destination pin.
+3. Check the entire line against the plan. Use **Undo point** to fix a turn or **Start over** to retrace it. Choose **Apply path**, then **Save directory**.
+4. Open the listed floor as a visitor and select the destination. Check the starting point and use the switch below the plan to hide or show the path. After moving a pin, review the final segment again.
+
+Each preview covers one floor and one fixed starting point. It does not estimate a visitor’s location or check for obstacles. A destination without a drawn path shows only its pin. To remove a path, choose **Edit path**, **Remove path**, then confirm and save the directory.
+
 ## Share a visitor code
 
 Under **Manage Buildings**, expand your building and choose **Visitor code**. Put the QR image, its ten-character code and the building name together on the sign. Check that at least one floor is listed. Anyone with the app connected to this server can browse the same public directory without the code.
