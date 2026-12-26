@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'building_code.dart';
+import 'plan_path_painter.dart';
 import '../models/directory.dart';
 import '../services/api_service.dart';
 
@@ -11,16 +12,21 @@ class PlanView extends StatelessWidget {
   final List<Place> places;
   final ValueChanged<Place> onSelect;
   final ValueChanged<Offset>? onAdd;
+  final List<Offset>? trace;
+  final bool showPath;
   const PlanView(
       {super.key,
       required this.floor,
       required this.places,
       required this.selected,
       required this.onSelect,
+      this.trace,
+      this.showPath = true,
       this.onAdd});
 
   @override
   Widget build(BuildContext context) {
+    final points = trace ?? selected?.path?.points;
     Widget overlay() =>
         Positioned.fill(child: LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth, h = box.maxHeight;
@@ -31,8 +37,18 @@ class PlanView extends StatelessWidget {
                   : (tap) => onAdd!(Offset(
                       tap.localPosition.dx / w, tap.localPosition.dy / h)),
               child: Stack(clipBehavior: Clip.hardEdge, children: [
+                if (showPath &&
+                    points != null &&
+                    points.isNotEmpty &&
+                    selected != null)
+                  Positioned.fill(
+                      child: IgnorePointer(
+                          child: CustomPaint(
+                              painter: PlanPathPainter(
+                                  points, Offset(selected!.x, selected!.y),
+                                  editing: trace != null)))),
                 for (final place in [
-                  ...places.where((p) => p != selected),
+                  if (trace == null) ...places.where((p) => p != selected),
                   if (selected != null) selected!
                 ])
                   Positioned(
@@ -178,6 +194,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
   final search = TextEditingController();
   final scroll = ScrollController();
   Place? selected;
+  bool showPath = true;
 
   @override
   void dispose() {
@@ -192,6 +209,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
     setState(() {
       floor = value;
       selected = pin;
+      showPath = true;
     });
     if (scroll.hasClients) scroll.jumpTo(0);
   }
@@ -235,7 +253,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                               onChanged: (_) => setState(() => selected = null),
                               textInputAction: TextInputAction.search,
                               onSubmitted: (_) {
-                                if (results.length == 1) {
+                                if (query.isNotEmpty && results.length == 1) {
                                   showFloor(results.first.$1, results.first.$2);
                                 }
                               },
@@ -267,7 +285,11 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                                 floor: floor,
                                 places: floor.places,
                                 selected: selected,
-                                onSelect: (p) => setState(() => selected = p)),
+                                showPath: showPath,
+                                onSelect: (p) => setState(() {
+                                      selected = p;
+                                      showPath = true;
+                                    })),
                             if (selected != null)
                               Semantics(
                                   liveRegion: true,
@@ -286,13 +308,31 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                               const Padding(
                                   padding: EdgeInsets.only(top: 12),
                                   child: Text('Tap a pin or pinch to zoom.')),
+                            if (selected?.path case final path?)
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text('Path from ${path.origin}'),
+                                subtitle: const Text(
+                                    'Floor preview only. Your location is not tracked.'),
+                                secondary: const Icon(Icons.route,
+                                    color: Color(0xff164fbb)),
+                                value: showPath,
+                                onChanged: (value) =>
+                                    setState(() => showPath = value),
+                              ),
                           ],
                           const SizedBox(height: 20),
-                          Text(
-                              query.isEmpty
-                                  ? 'On this floor'
-                                  : 'Search results',
-                              style: Theme.of(context).textTheme.titleLarge),
+                          Semantics(
+                              header: true,
+                              liveRegion: query.isNotEmpty,
+                              child: Text(
+                                  query.isEmpty
+                                      ? 'On this floor'
+                                      : results.length == 1
+                                          ? '1 result'
+                                          : '${results.length} results',
+                                  style:
+                                      Theme.of(context).textTheme.titleLarge)),
                           if (results.isEmpty)
                             const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 20),

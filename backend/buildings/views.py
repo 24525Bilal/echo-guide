@@ -82,7 +82,8 @@ class FloorViewSet(viewsets.ModelViewSet):
     def directory(self, request, pk=None):
         floor = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
         if request.method == "GET":
-            return Response(DirectoryFloorSerializer(floor).data)
+            return Response(DirectoryFloorSerializer(floor).data,
+                            headers={"X-Echo-Path-Format": "1"})
         if not floor.floor_plan_image or request.data.get("floor_plan_image") != floor.plan_url:
             return Response({"detail": "Reload the current plan."}, status=409)
         serializer = DirectoryFloorSerializer(floor, data=request.data)

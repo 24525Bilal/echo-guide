@@ -1,5 +1,11 @@
 name: Checks
 on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: Build a debug APK after the Flutter tests
+        type: boolean
+        default: false
   pull_request:
   push:
     branches: [main, dev]
@@ -27,10 +33,19 @@ jobs:
       - run: flutter analyze --no-pub --no-fatal-infos
       - run: flutter test --no-pub
       - uses: actions/setup-java@v4
+        if: inputs.build_apk == true
         with:
           distribution: temurin
           java-version: '21'
       - run: flutter build apk --debug --no-pub
+        if: inputs.build_apk == true
+      - uses: actions/upload-artifact@v4
+        if: inputs.build_apk == true
+        with:
+          name: android-debug
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
   django:
     runs-on: ubuntu-latest

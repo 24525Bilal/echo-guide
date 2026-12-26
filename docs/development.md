@@ -55,6 +55,22 @@ The picker requests `/api/buildings/?directory=1`. A QR code contains `echo-guid
 
 The visitor view reads listed floors from `/api/buildings/<id>/directory/`. The [directory tests](../app/test/directory_test.dart) use fictional buildings. The Django tests upload a temporary plan and check listing, invalid coordinates and image replacement.
 
+### Paths on a floor plan
+
+The owner GET response includes `X-Echo-Path-Format: 1` when the server can store paths. Each destination may have a `path` with a named origin and up to 100 points. The first point marks the start. The rest mark turns, and the destination pin supplies the final endpoint. All coordinates are fractions of the same floor image.
+
+```json
+{
+  "name": "Pharmacy", "x": 0.2, "y": 0.4,
+  "path": {
+    "origin": "Main entrance",
+    "points": [{"x": 0.5, "y": 0.9}, {"x": 0.5, "y": 0.4}]
+  }
+}
+```
+
+Include `"path_format": 1` at the top level when saving the floor. Older editors omit paths when saving pins. The API rejects those writes on floors that already have paths. Omit the pin's `path` in a versioned save to remove it. No database migration is needed.
+
 ## Following a route through the code
 
 For **Voice navigation**, use **Speak a command** and say “Take me to Reception” or select a destination from the list. Say “Avoid stairs” before requesting a route, or use the step-free switch. To repeat an instruction, say “Repeat”. To finish, use “Confirm arrival” only after independently checking the location. Saying “No” at that prompt pauses the route. Say “Resume from Ground Lobby” only if you can verify you are at that landmark. Say “Cancel” to stop. Voice commands are in English.
