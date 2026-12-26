@@ -19,7 +19,10 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(label, findsOneWidget);
-    await tester.tap(find.byTooltip('Clear selection'));
+    final clear = find.byTooltip('Clear selection');
+    await Scrollable.ensureVisible(tester.element(clear), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
     await tester.pumpAndSettle();
     expect(find.text('First floor · Pin 1'), findsNothing);
   });
