@@ -45,11 +45,33 @@ class _DirectoryEditorState extends State<DirectoryEditor> {
       return;
     }
     setState(() {
-      pins[pins.indexOf(old)] =
-          Place(old.name, offset.dx, offset.dy, old.keywords);
+      pins[pins.indexOf(old)] = old.movedTo(offset);
       moving = null;
       dirty = true;
     });
+  }
+
+  Future<void> _startMove(Place pin) async {
+    if (pin.path != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Move ${pin.name}?'),
+          content: const Text(
+              'The final segment will follow the pin. Check the path before saving.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Move pin')),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    setState(() => moving = pin);
   }
 
   Future<void> _save(DirectoryFloor floor) async {
@@ -140,7 +162,7 @@ class _DirectoryEditorState extends State<DirectoryEditor> {
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                               IconButton(
                                   tooltip: 'Move ${p.name}',
-                                  onPressed: () => setState(() => moving = p),
+                                  onPressed: () => _startMove(p),
                                   icon: const Icon(Icons.open_with)),
                               IconButton(
                                   tooltip: 'Remove ${p.name}',
@@ -197,7 +219,7 @@ class _PinDialogState extends State<_PinDialog> {
                     : () => Navigator.pop(
                         context,
                         Place(name.trim(), widget.point.dx, widget.point.dy,
-                            keywords.trim())),
+                            keywords.trim(), widget.existing?.path)),
                 child: const Text('Done')),
           ]);
 }
