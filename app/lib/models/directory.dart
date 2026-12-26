@@ -1,17 +1,51 @@
+import 'dart:ui' show Offset;
+
 import '../config/constants.dart';
+
+/// A single-floor preview traced by the mapper, ending at its parent pin.
+class PlanPath {
+  final String origin;
+  final List<Offset> points;
+  const PlanPath(this.origin, this.points);
+
+  factory PlanPath.fromJson(Map<String, dynamic> json) => PlanPath(
+        json['origin'],
+        [
+          for (final p in json['points'])
+            Offset((p['x'] as num).toDouble(), (p['y'] as num).toDouble())
+        ],
+      );
+
+  Map<String, dynamic> toJson() => {
+        'origin': origin,
+        'points': [
+          for (final p in points) {'x': p.dx, 'y': p.dy}
+        ],
+      };
+}
 
 class Place {
   final String name;
   final String keywords;
   final double x, y;
-  const Place(this.name, this.x, this.y, [this.keywords = '']);
+  final PlanPath? path;
+  const Place(this.name, this.x, this.y, [this.keywords = '', this.path]);
+  Place withPath(PlanPath? value) => Place(name, x, y, keywords, value);
+  Place movedTo(Offset point) =>
+      Place(name, point.dx, point.dy, keywords, path);
   factory Place.fromJson(Map<String, dynamic> json) => Place(
       json['name'],
       (json['x'] as num).toDouble(),
       (json['y'] as num).toDouble(),
-      json['keywords'] ?? '');
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'keywords': keywords, 'x': x, 'y': y};
+      json['keywords'] ?? '',
+      json['path'] == null ? null : PlanPath.fromJson(json['path']));
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'keywords': keywords,
+        'x': x,
+        'y': y,
+        if (path != null) 'path': path!.toJson()
+      };
 }
 
 class DirectoryFloor {
@@ -19,17 +53,19 @@ class DirectoryFloor {
   final int id;
   final String? image;
   final bool listed;
+  final bool supportsPaths;
   final List<Place> places;
   const DirectoryFloor(this.id, this.name, this.places,
-      {this.image, this.listed = false});
+      {this.image, this.listed = false, this.supportsPaths = false});
   String? get url =>
       image == null ? null : Uri.parse(apiBaseUrl).resolve(image!).toString();
-  factory DirectoryFloor.fromJson(Map<String, dynamic> json) => DirectoryFloor(
-      json['id'],
-      json['floor_name'],
-      [for (final item in json['directory_places']) Place.fromJson(item)],
-      image: json['floor_plan_image'],
-      listed: json['directory_listed']);
+  factory DirectoryFloor.fromJson(Map<String, dynamic> json,
+          {bool supportsPaths = false}) =>
+      DirectoryFloor(json['id'], json['floor_name'],
+          [for (final item in json['directory_places']) Place.fromJson(item)],
+          image: json['floor_plan_image'],
+          supportsPaths: supportsPaths,
+          listed: json['directory_listed']);
 }
 
 final _separators = RegExp(r'[^\p{L}\p{N}]+', unicode: true);

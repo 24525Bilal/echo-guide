@@ -41,9 +41,7 @@ class EdgeSerializer(serializers.ModelSerializer):
                   'distance_steps', 'direction', 'instruction', 'is_accessible']
 
 
-class DirectoryPlaceSerializer(serializers.Serializer):
-    name = serializers.CharField(max_length=100)
-    keywords = serializers.CharField(max_length=200, allow_blank=True, default="")
+class PlanPointSerializer(serializers.Serializer):
     x = serializers.FloatField(min_value=0, max_value=1)
     y = serializers.FloatField(min_value=0, max_value=1)
 
@@ -51,6 +49,18 @@ class DirectoryPlaceSerializer(serializers.Serializer):
         if not all(0 <= attrs[key] <= 1 for key in ("x", "y")):
             raise serializers.ValidationError("Select a point inside the plan.")
         return attrs
+
+
+class PlanPathSerializer(serializers.Serializer):
+    origin = serializers.CharField(max_length=100)
+    # The first point is the start. The destination pin completes the path.
+    points = PlanPointSerializer(many=True, min_length=1, max_length=100)
+
+
+class DirectoryPlaceSerializer(PlanPointSerializer):
+    name = serializers.CharField(max_length=100)
+    keywords = serializers.CharField(max_length=200, allow_blank=True, default="")
+    path = PlanPathSerializer(required=False)
 
 
 class DirectoryFloorSerializer(serializers.ModelSerializer):
@@ -65,6 +75,9 @@ class DirectoryFloorSerializer(serializers.ModelSerializer):
         read_only_fields = ["floor_number", "floor_name", "floor_plan_image"]
 
     def validate(self, attrs):
+        if (any(pin.get("path") for pin in self.instance.directory_places)
+                and self.initial_data.get("path_format") != 1):
+            raise serializers.ValidationError("Update the mapper before editing a floor with paths.")
         if not self.instance.floor_plan_image:
             raise serializers.ValidationError("Upload a floor plan first.")
         if attrs.get("directory_listed") and not attrs.get("directory_places"):
